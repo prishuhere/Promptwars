@@ -133,11 +133,6 @@ export function useTutorSession(options?: {
         setActiveProblemId(data.state.problemId);
         setRunState(data.state);
         setStateToken(data.stateToken);
-        setFallbackNotice(
-          data.aiConfigured
-            ? null
-            : "Offline Concept-Card evaluator active (Gemini key not set on server)."
-        );
       } catch {
         // Non-blocking: first POST /api/tutor can initialize state if needed
       }

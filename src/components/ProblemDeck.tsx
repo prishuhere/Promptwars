@@ -131,7 +131,7 @@ export function ProblemDeck({
         </div>
 
         {/* Responsive Array Visualizer */}
-        <div className="rounded-xl bg-[var(--bg-card-soft)]/60 p-4">
+        <div className="studio-dot-grid rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card-soft)]/45 p-4">
           {arrayLen === 0 ? (
             <div className="rounded-lg border border-dashed border-[var(--border-strong)] bg-[var(--bg-tile)] px-4 py-5 text-center">
               <p className="font-mono text-base font-bold text-[var(--text-primary)]">
@@ -154,19 +154,19 @@ export function ProblemDeck({
                 return (
                   <div key={idx} className="flex flex-col items-center gap-1.5">
                     <div
-                      className={`w-full rounded-xl border py-2.5 px-1 text-center font-mono text-sm sm:text-base font-bold tabular-nums transition-transform duration-200 ${
+                      className={`w-full rounded-xl border py-2.5 px-1 text-center font-mono text-sm sm:text-base font-bold tabular-nums transition-all duration-300 ${
                         isMid
                           ? activeStep?.found
-                            ? "border-[var(--accent-emerald)] bg-[var(--accent-emerald-soft)] text-[var(--accent-emerald)] -translate-y-0.5"
-                            : "border-[var(--accent-orange)] bg-[var(--accent-orange-soft)] text-[var(--accent-orange)] -translate-y-0.5"
+                            ? "border-[var(--accent-emerald)] bg-[var(--accent-emerald-soft)] text-[var(--accent-emerald)] ring-2 ring-[var(--accent-emerald)]/30 -translate-y-1 scale-[1.03]"
+                            : "border-[var(--accent-orange)] bg-[var(--accent-orange-soft)] text-[var(--accent-orange)] ring-2 ring-[var(--accent-orange)]/25 -translate-y-1 scale-[1.03]"
                           : inRange
-                          ? "border-[var(--border-strong)] bg-[var(--bg-tile)] text-[var(--text-primary)]"
-                          : "border-[var(--border-subtle)] bg-[var(--bg-page)]/50 text-[var(--text-muted)] opacity-35"
+                          ? "border-[var(--border-strong)] bg-[var(--bg-tile)] text-[var(--text-primary)] hover:-translate-y-0.5 hover:border-[var(--accent-cyan)]/60"
+                          : "border-[var(--border-subtle)] bg-[var(--bg-page)]/40 text-[var(--text-muted)] opacity-30 scale-[0.97]"
                       }`}
                     >
                       {val}
                     </div>
-                    <span className="font-mono text-xs text-[var(--text-muted)] tabular-nums">
+                    <span className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
                       [{idx}]
                     </span>
 
@@ -176,7 +176,9 @@ export function ProblemDeck({
                           <span className="text-[var(--accent-cyan)]">L</span>
                         )}
                         {isMid && (
-                          <span className="text-[var(--accent-orange)]">M</span>
+                          <span className="text-[var(--accent-orange)] animate-pointer-bounce">
+                            M
+                          </span>
                         )}
                         {isHigh && (
                           <span className="text-[var(--accent-amber)]">H</span>
@@ -190,34 +192,11 @@ export function ProblemDeck({
           )}
 
           {arrayLen > 0 && (
-            <p className="mt-3 text-xs text-[var(--text-muted)]">
-              Zero-based indices{" "}
-              <code className="font-mono text-[var(--text-secondary)]">
-                0..{arrayLen - 1}
-              </code>{" "}
-              · Sorted ascending distinct integers
+            <p className="mt-3 text-[11px] font-mono text-[var(--text-muted)] tabular-nums">
+              0..{arrayLen - 1} · Sorted ascending · Distinct integers
             </p>
           )}
         </div>
-
-        {/* 5-Point Checklist (clean unboxed grid) */}
-        {!focusModeOn && (
-          <div className="mt-4 pt-4 border-t border-[var(--border-subtle)]">
-            <p className="text-xs font-semibold text-[var(--text-secondary)] mb-2">
-              Include in your trace
-            </p>
-            <ol className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-1.5 text-xs text-[var(--text-secondary)]">
-              {CONCEPT_CARD.taskChecklist.map((item, i) => (
-                <li key={item} className="flex items-baseline gap-1.5">
-                  <span className="font-mono font-semibold text-[var(--accent-cyan)] shrink-0">
-                    {i + 1}.
-                  </span>
-                  <span>{item}</span>
-                </li>
-              ))}
-            </ol>
-          </div>
-        )}
       </div>
 
       {/* Post-Run Interactive Step-by-Step Trace Replay */}
@@ -417,18 +396,18 @@ export function ProblemDeck({
         </div>
       )}
 
-      {/* Collapsible Concept Card Notes */}
+      {/* Collapsible Concept Card & Trace Checklist */}
       {!focusModeOn && (
         <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] overflow-hidden">
           <button
             type="button"
             onClick={() => setNotesOpen((v) => !v)}
             aria-expanded={notesOpen}
-            className="flex w-full items-center justify-between px-5 py-3.5 text-left text-xs sm:text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-card-soft)]/50 transition-colors cursor-pointer"
+            className="flex w-full items-center justify-between px-5 py-3 text-left text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-card-soft)]/50 transition-colors cursor-pointer"
           >
             <span className="flex items-center gap-2">
-              <BookOpen className="h-4 w-4 text-[var(--accent-orange)]" />
-              Concept Card Reference — Binary Search
+              <BookOpen className="h-3.5 w-3.5 text-[var(--accent-orange)]" />
+              Trace Checklist &amp; Concept Card Reference
             </span>
             {notesOpen ? (
               <ChevronUp className="h-4 w-4 text-[var(--text-muted)]" />
@@ -438,7 +417,18 @@ export function ProblemDeck({
           </button>
 
           {notesOpen && (
-            <div className="border-t border-[var(--border-subtle)] px-5 py-4 text-xs sm:text-sm space-y-3 text-[var(--text-secondary)]">
+            <div className="border-t border-[var(--border-subtle)] px-5 py-4 text-xs sm:text-sm space-y-3.5 text-[var(--text-secondary)] animate-fade-slide-up">
+              <div>
+                <p className="font-semibold text-[var(--text-primary)] mb-1.5">
+                  Include in your trace
+                </p>
+                <ol className="list-decimal pl-5 space-y-1">
+                  {CONCEPT_CARD.taskChecklist.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ol>
+              </div>
+
               <div>
                 <p className="font-semibold text-[var(--text-primary)] mb-1.5">
                   How It Works

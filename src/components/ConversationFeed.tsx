@@ -6,15 +6,20 @@ import {
   Compass,
   HelpCircle,
   Lightbulb,
-  Loader2,
   ShieldAlert,
+  Sparkles,
 } from "lucide-react";
 import { BinarySearchProblem } from "@/lib/tutor/problems";
 import { ConversationEntry, TutorAction } from "@/lib/tutor/types";
+import { BinarySearchLoader } from "./BinarySearchLoader";
 
 const ACTION_META: Record<
   TutorAction,
-  { label: string; colorClass: string; Icon: React.ComponentType<{ className?: string }> }
+  {
+    label: string;
+    colorClass: string;
+    Icon: React.ComponentType<{ className?: string }>;
+  }
 > = {
   SHOW_SUMMARY: {
     label: "Verified",
@@ -69,22 +74,24 @@ export function ConversationFeed({
 
   if (history.length === 0 && !isLoading) {
     return (
-      <div className="rounded-xl bg-[var(--bg-card-soft)]/60 px-4 py-3.5 text-sm text-[var(--text-secondary)]">
-        <p className="font-display font-semibold text-[var(--text-primary)] mb-1">
-          Turn 1 of 3 — Trace the search
-        </p>
-        <p className="text-xs sm:text-sm leading-relaxed">
-          Show how Binary Search searches for{" "}
-          <code className="font-mono font-semibold text-[var(--accent-orange)]">
-            {activeProblem.target}
-          </code>{" "}
-          in{" "}
-          <code className="font-mono text-[var(--text-primary)]">
-            [{activeProblem.array.join(", ")}]
-          </code>
-          . Fill out the Guided Loop Trace below, or switch to Free-Text to write
-          your explanation directly.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card-soft)]/50 px-4 py-3 text-xs">
+        <div className="flex items-center gap-2 text-[var(--text-primary)] font-medium">
+          <Sparkles className="h-3.5 w-3.5 text-[var(--accent-cyan)] shrink-0" />
+          <span>
+            Trace{" "}
+            <code className="font-mono text-[var(--accent-cyan)]">low</code>,{" "}
+            <code className="font-mono text-[var(--accent-orange)]">mid</code>,
+            and{" "}
+            <code className="font-mono text-[var(--accent-cyan)]">high</code>{" "}
+            for target{" "}
+            <strong className="font-mono text-[var(--accent-orange)]">
+              {activeProblem.target}
+            </strong>
+          </span>
+        </div>
+        <span className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
+          Turn 1 of 3
+        </span>
       </div>
     );
   }
@@ -102,7 +109,7 @@ export function ConversationFeed({
         return (
           <div
             key={`${entry.turn}-${entry.role}-${idx}`}
-            className={`flex flex-col gap-1.5 rounded-xl border px-4 py-3.5 text-sm ${
+            className={`flex flex-col gap-1.5 rounded-xl border px-4 py-3.5 text-sm animate-fade-slide-up ${
               isLearner
                 ? "ml-4 sm:ml-10 border-[var(--border-subtle)] bg-[var(--bg-card-soft)]"
                 : "mr-2 sm:mr-8 border-[var(--border-subtle)] bg-[var(--bg-input)]"
@@ -129,9 +136,12 @@ export function ConversationFeed({
       })}
 
       {isLoading && (
-        <div className="mr-8 inline-flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-4 py-3 text-xs text-[var(--text-muted)]">
-          <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--accent-cyan)]" />
-          Evaluating your Binary Search checkpoints...
+        <div className="mr-2 sm:mr-8">
+          <BinarySearchLoader
+            variant="card"
+            label="Rotom is scanning your trace..."
+            sublabel="Verifying low, mid, high updates and checkpoints"
+          />
         </div>
       )}
 

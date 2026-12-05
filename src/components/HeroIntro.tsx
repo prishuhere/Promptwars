@@ -9,7 +9,6 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
-  Loader2,
   MessageCircleQuestion,
   Pause,
   Play,
@@ -27,6 +26,7 @@ import {
   LessonResponse,
   LessonStyle,
 } from "@/lib/tutor/lesson";
+import { BinarySearchLoader } from "./BinarySearchLoader";
 
 interface HeroIntroProps {
   onStartPractice: () => void;
@@ -37,8 +37,230 @@ interface HeroIntroProps {
 const STYLE_BUTTONS: Array<{ id: LessonStyle; label: string }> = [
   { id: "simple", label: "Simple Words" },
   { id: "deep", label: "Go Deeper" },
-  { id: "analogy", label: "Everyday Analogy" },
+  { id: "analogy", label: "Analogy" },
 ];
+
+/** Visual diagram per concept pillar so learners understand at a glance instead of reading walls of text */
+function ConceptVisualDiagram({ topicId }: { topicId: ConceptTopicId }) {
+  if (topicId === "sorted-intuition") {
+    const bars = [
+      { v: 6, h: 24, side: "left" },
+      { v: 12, h: 34, side: "left" },
+      { v: 18, h: 44, side: "left" },
+      { v: 25, h: 56, side: "mid" },
+      { v: 34, h: 68, side: "right" },
+      { v: 48, h: 80, side: "right" },
+      { v: 60, h: 92, side: "right" },
+    ];
+    return (
+      <div className="studio-dot-grid rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)]/85 p-4 animate-scale-pop">
+        <div className="flex items-end justify-center gap-2 sm:gap-3 h-28 pt-2">
+          {bars.map((bar, i) => (
+            <div key={i} className="flex flex-col items-center gap-1.5 flex-1 max-w-[48px]">
+              <div
+                style={{ height: `${bar.h * 0.78}px` }}
+                className={`w-full rounded-t-lg border transition-all duration-300 flex items-start justify-center pt-1 font-mono text-[10px] font-bold tabular-nums ${
+                  bar.side === "mid"
+                    ? "border-[var(--accent-orange)] bg-[var(--accent-orange-soft)] text-[var(--accent-orange)] shadow-sm"
+                    : bar.side === "right"
+                    ? "border-[var(--accent-cyan)]/60 bg-[var(--accent-cyan-soft)] text-[var(--accent-cyan)]"
+                    : "border-[var(--border-subtle)] bg-[var(--bg-card-soft)] text-[var(--text-muted)] opacity-45"
+                }`}
+              >
+                {bar.v}
+              </div>
+              <span className="font-mono text-[10px] text-[var(--text-muted)]">
+                {bar.side === "mid" ? "MID" : `[${i}]`}
+              </span>
+            </div>
+          ))}
+        </div>
+        <div className="mt-2.5 flex items-center justify-between text-[11px] font-mono border-t border-[var(--border-subtle)] pt-2">
+          <span className="text-[var(--text-muted)]">← All smaller (&lt; 25)</span>
+          <span className="text-[var(--accent-cyan)] font-semibold">All larger (&gt; 25) →</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (topicId === "bounds-and-mid") {
+    const slots = [10, 19, 28, 35, 44, 62];
+    return (
+      <div className="studio-dot-grid rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)]/85 p-4 space-y-3 animate-scale-pop">
+        <div className="grid grid-cols-6 gap-1.5 sm:gap-2">
+          {slots.map((val, idx) => {
+            const isMid = idx === 2;
+            const isBound = idx === 0 || idx === 5;
+            return (
+              <div key={idx} className="flex flex-col items-center gap-1">
+                <span
+                  className={`h-4 font-mono text-[10px] font-bold ${
+                    isMid
+                      ? "text-[var(--accent-orange)] animate-pointer-bounce"
+                      : isBound
+                      ? "text-[var(--accent-cyan)]"
+                      : "text-transparent"
+                  }`}
+                >
+                  {idx === 0 ? "L" : idx === 2 ? "M" : idx === 5 ? "H" : "·"}
+                </span>
+                <div
+                  className={`w-full rounded-lg border py-2 text-center font-mono text-xs sm:text-sm font-bold tabular-nums ${
+                    isMid
+                      ? "border-[var(--accent-orange)] bg-[var(--accent-orange-soft)] text-[var(--accent-orange)] -translate-y-0.5"
+                      : isBound
+                      ? "border-[var(--accent-cyan)]/70 bg-[var(--bg-tile)] text-[var(--text-primary)]"
+                      : "border-[var(--border-subtle)] bg-[var(--bg-tile)] text-[var(--text-secondary)]"
+                  }`}
+                >
+                  {val}
+                </div>
+                <span className="font-mono text-[10px] text-[var(--text-muted)]">
+                  [{idx}]
+                </span>
+              </div>
+            );
+          })}
+        </div>
+        <div className="flex flex-wrap items-center justify-center gap-2 font-mono text-[11px] text-[var(--text-secondary)]">
+          <span>floor((0 + 5) / 2)</span>
+          <span>=</span>
+          <span>floor(2.5)</span>
+          <span>=</span>
+          <span className="font-bold text-[var(--accent-orange)]">index 2</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (topicId === "half-elimination") {
+    const slots = [5, 11, 16, 24, 33, 47, 58];
+    return (
+      <div className="studio-dot-grid rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)]/85 p-4 space-y-3 animate-scale-pop">
+        <div className="grid grid-cols-7 gap-1.5">
+          {slots.map((val, idx) => {
+            const discarded = idx <= 3;
+            const newLow = idx === 4;
+            return (
+              <div key={idx} className="flex flex-col items-center gap-1">
+                <span
+                  className={`h-4 font-mono text-[10px] font-bold ${
+                    idx === 3
+                      ? "text-[var(--text-muted)] line-through"
+                      : newLow
+                      ? "text-[var(--accent-cyan)] animate-pointer-bounce"
+                      : idx === 6
+                      ? "text-[var(--accent-cyan)]"
+                      : "text-transparent"
+                  }`}
+                >
+                  {idx === 3 ? "mid" : newLow ? "L=4" : idx === 6 ? "H=6" : "·"}
+                </span>
+                <div
+                  className={`w-full rounded-lg border py-2 text-center font-mono text-xs font-bold tabular-nums transition-all ${
+                    discarded
+                      ? "border-[var(--border-subtle)] bg-[var(--bg-card-soft)] text-[var(--text-muted)] opacity-35 line-through"
+                      : newLow
+                      ? "border-[var(--accent-cyan)] bg-[var(--accent-cyan-soft)] text-[var(--accent-cyan)]"
+                      : "border-[var(--accent-cyan)]/50 bg-[var(--bg-tile)] text-[var(--text-primary)]"
+                  }`}
+                >
+                  {val}
+                </div>
+                <span className="font-mono text-[10px] text-[var(--text-muted)]">
+                  [{idx}]
+                </span>
+              </div>
+            );
+          })}
+        </div>
+        <p className="text-center font-mono text-[11px] text-[var(--text-secondary)]">
+          Already checked <span className="text-[var(--accent-orange)]">mid = 3</span> → jump straight to{" "}
+          <span className="font-bold text-[var(--accent-cyan)]">low = mid + 1 = 4</span>
+        </p>
+      </div>
+    );
+  }
+
+  if (topicId === "termination") {
+    return (
+      <div className="studio-dot-grid rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)]/85 p-4 space-y-3 animate-scale-pop">
+        <div className="flex items-center justify-center gap-3 sm:gap-5 py-2">
+          <div className="flex flex-col items-center gap-1">
+            <span className="font-mono text-[11px] font-bold text-[var(--accent-rose)]">
+              high = 2
+            </span>
+            <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card-soft)] px-4 py-2 font-mono text-sm font-bold text-[var(--text-muted)] opacity-50">
+              21
+            </div>
+            <span className="font-mono text-[10px] text-[var(--text-muted)]">[2]</span>
+          </div>
+
+          <div className="flex flex-col items-center gap-1 px-2">
+            <span className="rounded-lg border border-[var(--accent-rose)]/50 bg-[var(--accent-rose-soft)] px-2.5 py-1 font-mono text-xs font-bold text-[var(--accent-rose)]">
+              low &gt; high
+            </span>
+            <span className="font-mono text-[10px] text-[var(--text-muted)]">
+              0 slots left → -1
+            </span>
+          </div>
+
+          <div className="flex flex-col items-center gap-1">
+            <span className="font-mono text-[11px] font-bold text-[var(--accent-rose)]">
+              low = 3
+            </span>
+            <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card-soft)] px-4 py-2 font-mono text-sm font-bold text-[var(--text-muted)] opacity-50">
+              29
+            </div>
+            <span className="font-mono text-[10px] text-[var(--text-muted)]">[3]</span>
+          </div>
+        </div>
+        <p className="text-center font-mono text-[11px] text-[var(--text-muted)]">
+          Pointers crossed → search space is empty → target absent
+        </p>
+      </div>
+    );
+  }
+
+  // efficiency: O(log n) vs O(n) visual comparison
+  return (
+    <div className="studio-dot-grid rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)]/85 p-4 space-y-3 animate-scale-pop">
+      <div className="space-y-2.5">
+        <div className="space-y-1">
+          <div className="flex items-center justify-between text-[11px] font-mono">
+            <span className="font-semibold text-[var(--accent-cyan)]">
+              Binary Search · O(log n)
+            </span>
+            <span className="font-bold text-[var(--accent-cyan)] tabular-nums">
+              10 checks for 1,000 items
+            </span>
+          </div>
+          <div className="h-3 w-full rounded-full bg-[var(--bg-card-soft)] overflow-hidden">
+            <div className="h-full w-[12%] rounded-full bg-gradient-to-r from-[var(--accent-cyan)] to-[var(--accent-orange)]" />
+          </div>
+        </div>
+
+        <div className="space-y-1">
+          <div className="flex items-center justify-between text-[11px] font-mono">
+            <span className="text-[var(--text-muted)]">
+              Linear Scan · O(n)
+            </span>
+            <span className="text-[var(--text-muted)] tabular-nums">
+              Up to 1,000 checks
+            </span>
+          </div>
+          <div className="h-3 w-full rounded-full bg-[var(--bg-card-soft)] overflow-hidden">
+            <div className="h-full w-full rounded-full bg-[var(--border-strong)]/70" />
+          </div>
+        </div>
+      </div>
+
+      <p className="text-center font-mono text-[11px] text-[var(--text-muted)]">
+        1000 → 500 → 250 → 125 → 62 → 31 → 15 → 7 → 3 → 1
+      </p>
+    </div>
+  );
+}
 
 export function HeroIntro({
   onStartPractice,
@@ -95,7 +317,6 @@ export function HeroIntro({
   const currentStep = exampleSteps[safeStepIndex];
   const isAtEnd = safeStepIndex >= exampleSteps.length - 1;
 
-  // Auto-play timer for fresh examples
   useEffect(() => {
     if (stage !== "examples" || !isPlaying) return;
     if (safeStepIndex >= exampleSteps.length - 1) {
@@ -221,27 +442,21 @@ export function HeroIntro({
 
   return (
     <section
-      aria-label="Binary Search guided concept studio and fresh examples"
-      className="relative rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5 sm:p-6 shadow-[var(--shadow-card)] space-y-5"
+      aria-label="Binary Search visual learning studio"
+      className="relative overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5 sm:p-6 shadow-[var(--shadow-card)] space-y-5 animate-fade-slide-up"
     >
-      {/* Top Row: Brand Heading + 2-Stage Switcher + Hide Control */}
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--border-subtle)] pb-4">
-        <div className="space-y-1 max-w-xl pr-6 sm:pr-0">
-          <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-cyan)]">
-            Socratic Binary Search Studio
-          </p>
-          <h1 className="font-display text-2xl sm:text-[1.75rem] font-bold leading-[1.15] text-[var(--text-primary)]">
+      {/* Top Studio Header Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
+        <div className="space-y-0.5">
+          <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)]">
             Teach, Don&apos;t Tell.
           </h1>
-          <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
-            Master Binary Search in simple words with real depth, step through
-            fresh warm-up examples, then test your own trace on the practice
-            exercise below.
+          <p className="text-xs text-[var(--text-muted)]">
+            Visual Binary Search Guide · Fresh Examples · Socratic Practice
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* 2-Stage Learning Flow Switcher */}
           <div
             role="tablist"
             aria-label="Learning stages"
@@ -255,48 +470,50 @@ export function HeroIntro({
                 setStage("concepts");
                 setIsPlaying(false);
               }}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                 stage === "concepts"
                   ? "bg-[var(--bg-card)] text-[var(--accent-cyan)] shadow-xs"
                   : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
               }`}
             >
               <BookOpen className="h-3.5 w-3.5" />
-              <span>1. Learn Concepts</span>
+              <span>1. Concepts</span>
             </button>
             <button
               type="button"
               role="tab"
               aria-selected={stage === "examples"}
               onClick={() => setStage("examples")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                 stage === "examples"
                   ? "bg-[var(--bg-card)] text-[var(--accent-orange)] shadow-xs"
                   : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
               }`}
             >
               <PlayCircle className="h-3.5 w-3.5" />
-              <span>2. Run Examples</span>
+              <span>2. Examples</span>
             </button>
           </div>
 
           <button
             type="button"
             onClick={onHideIntro}
-            aria-label="Hide learning guide"
-            title="Hide learning guide"
-            className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--text-muted)] hover:bg-[var(--bg-card-soft)] hover:text-[var(--text-primary)] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+            aria-label="Hide guide"
+            title="Hide guide"
+            className="inline-flex items-center justify-center rounded-lg border border-[var(--border-subtle)] p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-card-soft)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
           >
-            <span className="hidden sm:inline">Hide</span>
             <X className="h-3.5 w-3.5" />
           </button>
         </div>
       </div>
 
-      {/* STAGE 1: LEARN CONCEPTS IN SIMPLE WORDS + IN DEPTH */}
+      {/* STAGE 1: VISUAL CONCEPT STUDIO */}
       {stage === "concepts" ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* Left Rail: 5 Concept Pillars */}
+        <div
+          key="stage-concepts"
+          className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start animate-fade-slide-up"
+        >
+          {/* Left Rail: 5 Interactive Topic Stepper */}
           <nav
             aria-label="Binary Search concept modules"
             className="lg:col-span-4 flex lg:flex-col gap-1.5 overflow-x-auto lg:overflow-visible pb-1 lg:pb-0"
@@ -309,15 +526,15 @@ export function HeroIntro({
                   key={topic.id}
                   type="button"
                   onClick={() => selectTopic(topic.id)}
-                  className={`flex items-center justify-between gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-colors whitespace-nowrap lg:whitespace-normal shrink-0 lg:shrink cursor-pointer ${
+                  className={`group flex items-center justify-between gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-all whitespace-nowrap lg:whitespace-normal shrink-0 lg:shrink cursor-pointer ${
                     active
-                      ? "border-[var(--accent-cyan)] bg-[var(--accent-cyan-soft)] text-[var(--text-primary)]"
-                      : "border-[var(--border-subtle)] bg-[var(--bg-card-soft)]/50 text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                      ? "border-[var(--accent-cyan)] bg-[var(--accent-cyan-soft)] text-[var(--text-primary)] shadow-xs"
+                      : "border-[var(--border-subtle)] bg-[var(--bg-card-soft)]/40 text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-card-soft)] hover:text-[var(--text-primary)]"
                   }`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span
-                      className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md font-mono text-[11px] font-bold tabular-nums ${
+                      className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg font-mono text-[11px] font-bold tabular-nums transition-colors ${
                         active
                           ? "bg-[var(--accent-cyan)] text-white"
                           : "bg-[var(--bg-card)] text-[var(--text-muted)] border border-[var(--border-subtle)]"
@@ -339,69 +556,73 @@ export function HeroIntro({
               );
             })}
 
-            <div className="hidden lg:block pt-2">
-              <p className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
-                {visitedTopics.length}/{CONCEPT_TOPICS.length} pillars explored
-              </p>
+            {/* Visual Progress Bar */}
+            <div className="hidden lg:block pt-2 space-y-1.5">
+              <div className="flex items-center justify-between font-mono text-[10px] text-[var(--text-muted)] tabular-nums">
+                <span>Progress</span>
+                <span>
+                  {visitedTopics.length}/{CONCEPT_TOPICS.length}
+                </span>
+              </div>
+              <div className="h-1.5 w-full rounded-full bg-[var(--bg-card-soft)] overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-[var(--accent-cyan)] to-[var(--accent-orange)] transition-all duration-300"
+                  style={{
+                    width: `${
+                      (visitedTopics.length / CONCEPT_TOPICS.length) * 100
+                    }%`,
+                  }}
+                />
+              </div>
             </div>
           </nav>
 
-          {/* Right Canvas: Simple Intuition + In-Depth Breakdown + AI Teacher */}
-          <div className="lg:col-span-8 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card-soft)]/40 p-4 sm:p-5 space-y-4">
-            <div className="space-y-1.5">
+          {/* Right Stage: Visual Diagram First, Crisp Copy, Live AI Teacher */}
+          <div
+            key={activeTopic.id}
+            className="lg:col-span-8 space-y-4 animate-fade-slide-up"
+          >
+            {/* Visual Interactive Diagram */}
+            <ConceptVisualDiagram topicId={activeTopic.id} />
+
+            {/* Concise Explanation + Rule */}
+            <div className="space-y-2.5 px-0.5">
               <h2 className="font-display text-base sm:text-lg font-bold text-[var(--text-primary)]">
                 {activeTopic.title}
               </h2>
-              <p className="text-sm leading-relaxed text-[var(--text-primary)]">
+              <p className="text-xs sm:text-sm leading-relaxed text-[var(--text-secondary)]">
                 {activeTopic.simpleSummary}
               </p>
-            </div>
 
-            {/* Key Invariant Formula Strip */}
-            <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3.5 py-2.5">
-              <p className="font-mono text-[11px] sm:text-xs font-semibold text-[var(--accent-cyan)] tabular-nums">
-                {activeTopic.formulaOrInvariant}
-              </p>
-            </div>
-
-            {/* In-Depth Points */}
-            <div className="space-y-2">
-              <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                In-Depth Mechanics
-              </p>
-              <ul className="space-y-1.5 text-xs sm:text-[13px] leading-relaxed text-[var(--text-secondary)]">
-                {activeTopic.inDepthPoints.map((point) => (
-                  <li key={point} className="flex items-start gap-2">
-                    <span
-                      aria-hidden="true"
-                      className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent-orange)]"
-                    />
-                    <span>{point}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            {/* Common Pitfall Note */}
-            <div className="flex items-start gap-2 rounded-lg border border-[var(--accent-amber)]/35 bg-[var(--accent-amber-soft)]/50 px-3 py-2 text-xs text-[var(--text-secondary)]">
-              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-[var(--accent-amber)]" />
-              <span>
-                <strong className="text-[var(--text-primary)]">
-                  Watch out:
-                </strong>{" "}
-                {activeTopic.watchOut}
-              </span>
-            </div>
-
-            {/* Live AI Deep-Dive Teacher Box */}
-            <div className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-card)] p-3.5 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5">
-                  <Sparkles className="h-3.5 w-3.5 text-[var(--accent-cyan)]" />
-                  <span className="font-display text-xs font-bold text-[var(--text-primary)]">
-                    Ask Rotom AI to Teach This Concept
-                  </span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card-soft)]/50 px-3 py-2">
+                  <p className="font-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)] mb-0.5">
+                    Core Rule
+                  </p>
+                  <p className="font-mono text-[11px] font-semibold text-[var(--accent-cyan)]">
+                    {activeTopic.formulaOrInvariant}
+                  </p>
                 </div>
+
+                <div className="rounded-xl border border-[var(--accent-amber)]/30 bg-[var(--accent-amber-soft)]/35 px-3 py-2">
+                  <p className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-wider text-[var(--accent-amber)] mb-0.5">
+                    <AlertCircle className="h-3 w-3" />
+                    Watch Out
+                  </p>
+                  <p className="text-[11px] leading-snug text-[var(--text-secondary)]">
+                    {activeTopic.watchOut}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Interactive Rotom AI Deep-Dive Strip */}
+            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card-soft)]/35 p-3.5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 font-display text-xs font-bold text-[var(--text-primary)]">
+                  <Sparkles className="h-3.5 w-3.5 text-[var(--accent-cyan)]" />
+                  Teach with Rotom AI
+                </span>
 
                 <div className="flex flex-wrap items-center gap-1.5">
                   {STYLE_BUTTONS.map((btn) => {
@@ -415,10 +636,10 @@ export function HeroIntro({
                         onClick={() =>
                           void fetchConceptAiLesson(activeTopic.id, btn.id)
                         }
-                        className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-50 ${
+                        className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer disabled:opacity-50 ${
                           isSelected
                             ? "border-[var(--accent-cyan)] bg-[var(--accent-cyan-soft)] text-[var(--accent-cyan)]"
-                            : "border-[var(--border-subtle)] bg-[var(--bg-card-soft)] text-[var(--text-secondary)] hover:border-[var(--accent-cyan)] hover:text-[var(--text-primary)]"
+                            : "border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:border-[var(--accent-cyan)] hover:text-[var(--text-primary)]"
                         }`}
                       >
                         {btn.label}
@@ -429,10 +650,10 @@ export function HeroIntro({
               </div>
 
               {aiLessonLoading && (
-                <div className="flex items-center gap-2 text-xs text-[var(--text-muted)] py-1">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--accent-cyan)]" />
-                  <span>Rotom is preparing a clear explanation...</span>
-                </div>
+                <BinarySearchLoader
+                  variant="compact"
+                  label="Crafting clear explanation..."
+                />
               )}
 
               {aiLessonError && (
@@ -442,34 +663,29 @@ export function HeroIntro({
               )}
 
               {!aiLessonLoading && currentConceptAi && (
-                <div className="space-y-2 border-t border-[var(--border-subtle)] pt-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-3.5 space-y-1.5 animate-fade-slide-up">
+                  <div className="flex items-center justify-between gap-2">
                     <p className="text-xs font-bold text-[var(--text-primary)]">
                       {currentConceptAi.headline}
                     </p>
                     <span className="font-mono text-[10px] text-[var(--text-muted)]">
                       {currentConceptAi.mode === "gemini"
-                        ? "Live Gemini AI"
-                        : "Concept-Card Fallback"}
+                        ? "Gemini AI"
+                        : "Concept Card"}
                     </span>
                   </div>
-                  <p className="text-xs sm:text-[13px] leading-relaxed text-[var(--text-secondary)]">
+                  <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
                     {currentConceptAi.explanation}
                   </p>
                   <p className="text-[11px] font-medium text-[var(--accent-cyan)]">
-                    Takeaway: {currentConceptAi.keyTakeaway}
+                    {currentConceptAi.keyTakeaway}
                   </p>
-                  {currentConceptAi.fallbackNote && (
-                    <p className="text-[11px] text-[var(--text-muted)]">
-                      {currentConceptAi.fallbackNote}
-                    </p>
-                  )}
                 </div>
               )}
             </div>
 
-            {/* Stage 1 Footer Controls */}
-            <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
+            {/* Clean Stage Navigation */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
@@ -477,13 +693,13 @@ export function HeroIntro({
                   onClick={() =>
                     selectTopic(CONCEPT_TOPICS[activeTopicIndex - 1].id)
                   }
-                  className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
                 >
                   <ChevronLeft className="h-3.5 w-3.5" />
                   <span>Prev</span>
                 </button>
 
-                {activeTopicIndex < CONCEPT_TOPICS.length - 1 ? (
+                {activeTopicIndex < CONCEPT_TOPICS.length - 1 && (
                   <button
                     type="button"
                     onClick={() =>
@@ -491,19 +707,19 @@ export function HeroIntro({
                     }
                     className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-card)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--accent-cyan)] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
                   >
-                    <span>Next Concept</span>
+                    <span>Next</span>
                     <ChevronRight className="h-3.5 w-3.5" />
                   </button>
-                ) : null}
+                )}
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setStage("examples")}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-orange)] hover:bg-[var(--accent-orange-hover)] px-4 py-2 text-xs font-semibold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-orange)] hover:bg-[var(--accent-orange-hover)] px-4 py-2 text-xs font-semibold text-white whitespace-nowrap shrink-0 transition-all hover:shadow-sm cursor-pointer"
                 >
-                  <span>Run Fresh Examples</span>
+                  <span>Run Examples</span>
                   <ArrowRight className="h-3.5 w-3.5" />
                 </button>
 
@@ -512,7 +728,7 @@ export function HeroIntro({
                   onClick={onStartPractice}
                   className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-card)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--accent-orange)] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
                 >
-                  <span>Jump to Practice</span>
+                  <span>Practice</span>
                   <ArrowDown className="h-3.5 w-3.5" />
                 </button>
               </div>
@@ -520,21 +736,13 @@ export function HeroIntro({
           </div>
         </div>
       ) : (
-        /* STAGE 2: RUN FRESH EXAMPLES (100% SEPARATE FROM PROMPTWARS PDF) */
-        <div className="space-y-4">
-          {/* Scenario Selector Row */}
+        /* STAGE 2: VISUAL FRESH EXAMPLES WALKTHROUGH */
+        <div key="stage-examples" className="space-y-4 animate-fade-slide-up">
+          {/* Scenario Pills */}
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="space-y-0.5">
-              <p className="text-xs font-semibold text-[var(--text-primary)]">
-                Fresh Warm-Up Walkthroughs{" "}
-                <span className="font-normal text-[var(--text-muted)]">
-                  (separate from your graded practice problems)
-                </span>
-              </p>
-              <p className="text-xs text-[var(--text-secondary)]">
-                {activeScenario.whyThisExample}
-              </p>
-            </div>
+            <span className="font-display text-sm font-bold text-[var(--text-primary)]">
+              {activeScenario.label}
+            </span>
 
             <div
               role="group"
@@ -548,7 +756,7 @@ export function HeroIntro({
                     key={sc.id}
                     type="button"
                     onClick={() => handleSelectScenario(sc.id)}
-                    className={`rounded-lg px-2.5 py-1.5 font-mono text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    className={`rounded-lg px-2.5 py-1.5 font-mono text-[11px] font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                       active
                         ? "bg-[var(--bg-card)] text-[var(--accent-cyan)] shadow-xs"
                         : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
@@ -562,26 +770,24 @@ export function HeroIntro({
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-            {/* Left: Visual Array + Step Formula + Playback + AI Step Narrator */}
-            <div className="lg:col-span-7 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card-soft)]/50 p-4 space-y-3.5">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="font-display font-bold text-[var(--text-primary)]">
-                  {activeScenario.label}
-                </span>
-                <span className="font-mono text-[11px] text-[var(--text-secondary)] tabular-nums">
+            {/* Animated Array Visualizer Stage */}
+            <div className="lg:col-span-7 studio-dot-grid rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card-soft)]/45 p-4 space-y-3.5">
+              <div className="flex items-center justify-between text-xs font-mono tabular-nums">
+                <span className="text-[var(--text-secondary)]">
                   target ={" "}
                   <strong className="text-[var(--accent-orange)]">
                     {activeScenario.target}
-                  </strong>{" "}
-                  · Step {safeStepIndex + 1}/{exampleSteps.length}
+                  </strong>
+                </span>
+                <span className="text-[var(--text-muted)]">
+                  Step {safeStepIndex + 1}/{exampleSteps.length}
                 </span>
               </div>
 
-              {/* Dynamic 6- or 7-Tile Sorted Array */}
               <div
                 role="region"
                 aria-label="Example sorted array pointers"
-                className={`grid gap-1.5 sm:gap-2 ${
+                className={`grid gap-1.5 sm:gap-2 py-1 ${
                   activeScenario.array.length === 6
                     ? "grid-cols-6"
                     : "grid-cols-7"
@@ -608,22 +814,22 @@ export function HeroIntro({
                     "border-[var(--border-subtle)] bg-[var(--bg-tile)] text-[var(--text-primary)]";
                   if (isFound) {
                     tileClasses =
-                      "border-[var(--accent-emerald)] bg-[var(--accent-emerald-soft)] text-[var(--accent-emerald)] ring-1 ring-[var(--accent-emerald)]/35";
+                      "border-[var(--accent-emerald)] bg-[var(--accent-emerald-soft)] text-[var(--accent-emerald)] ring-2 ring-[var(--accent-emerald)]/30 -translate-y-1 scale-[1.03]";
                   } else if (isMid) {
                     tileClasses =
-                      "border-[var(--accent-orange)] bg-[var(--accent-orange-soft)] text-[var(--accent-orange)] ring-1 ring-[var(--accent-orange)]/35";
+                      "border-[var(--accent-orange)] bg-[var(--accent-orange-soft)] text-[var(--accent-orange)] ring-2 ring-[var(--accent-orange)]/25 -translate-y-1 scale-[1.03]";
                   } else if (!inRange) {
                     tileClasses =
-                      "border-[var(--border-subtle)]/70 bg-[var(--bg-card)]/40 text-[var(--text-muted)] opacity-35";
+                      "border-[var(--border-subtle)]/60 bg-[var(--bg-card)]/30 text-[var(--text-muted)] opacity-30 scale-[0.97]";
                   } else if (isLow || isHigh) {
                     tileClasses =
-                      "border-[var(--accent-cyan)]/70 bg-[var(--bg-tile)] text-[var(--text-primary)]";
+                      "border-[var(--accent-cyan)]/75 bg-[var(--bg-tile)] text-[var(--text-primary)]";
                   }
 
                   return (
                     <div
                       key={idx}
-                      className={`flex flex-col items-center justify-between rounded-lg border px-1 py-2 transition-all duration-200 ${tileClasses}`}
+                      className={`flex flex-col items-center justify-between rounded-xl border px-1 py-2.5 transition-all duration-300 ${tileClasses}`}
                     >
                       <span className="font-mono text-[10px] text-[var(--text-muted)] tabular-nums">
                         [{idx}]
@@ -634,9 +840,9 @@ export function HeroIntro({
                       <span
                         className={`h-3.5 font-mono text-[10px] font-bold tracking-tight ${
                           isFound
-                            ? "text-[var(--accent-emerald)]"
+                            ? "text-[var(--accent-emerald)] animate-pointer-bounce"
                             : isMid
-                            ? "text-[var(--accent-orange)]"
+                            ? "text-[var(--accent-orange)] animate-pointer-bounce"
                             : isLow || isHigh
                             ? "text-[var(--accent-cyan)]"
                             : "text-transparent"
@@ -649,14 +855,14 @@ export function HeroIntro({
                 })}
               </div>
 
-              {/* Formula & Step Narration */}
+              {/* Formula & Concise Step Readout */}
               <div
                 aria-live="polite"
-                className={`rounded-lg border px-3.5 py-2.5 text-xs space-y-1 transition-colors ${
+                className={`rounded-xl border px-3.5 py-2.5 text-xs space-y-1 transition-colors ${
                   currentStep.status === "found"
-                    ? "border-[var(--accent-emerald)]/45 bg-[var(--accent-emerald-soft)]/55"
+                    ? "border-[var(--accent-emerald)]/45 bg-[var(--accent-emerald-soft)]/50"
                     : currentStep.status === "absent"
-                    ? "border-[var(--accent-rose)]/45 bg-[var(--accent-rose-soft)]/55"
+                    ? "border-[var(--accent-rose)]/45 bg-[var(--accent-rose-soft)]/50"
                     : "border-[var(--border-subtle)] bg-[var(--bg-card)]"
                 }`}
               >
@@ -668,7 +874,7 @@ export function HeroIntro({
                 </p>
               </div>
 
-              {/* Controls Row */}
+              {/* Playback & AI Narration Controls */}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <button
@@ -693,7 +899,7 @@ export function HeroIntro({
                     type="button"
                     onClick={handleStepForward}
                     disabled={isAtEnd}
-                    className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
                   >
                     <StepForward className="h-3.5 w-3.5" />
                     <span>Step</span>
@@ -718,16 +924,18 @@ export function HeroIntro({
                   }
                   className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--accent-cyan)]/50 bg-[var(--accent-cyan-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-cyan)] hover:opacity-90 whitespace-nowrap shrink-0 transition-opacity cursor-pointer disabled:opacity-50"
                 >
-                  {stepAiLoading ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Sparkles className="h-3.5 w-3.5" />
-                  )}
-                  <span>Explain Step with AI</span>
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>Explain Step</span>
                 </button>
               </div>
 
-              {/* AI Step Deep-Dive Output */}
+              {stepAiLoading && (
+                <BinarySearchLoader
+                  variant="compact"
+                  label="Explaining this step..."
+                />
+              )}
+
               {stepAiError && (
                 <p role="alert" className="text-xs text-[var(--accent-rose)]">
                   {stepAiError}
@@ -735,35 +943,25 @@ export function HeroIntro({
               )}
 
               {currentStepAi && !stepAiLoading && (
-                <div className="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-card)] p-3 space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-xs font-bold text-[var(--text-primary)]">
-                      {currentStepAi.headline}
-                    </p>
-                    <span className="font-mono text-[10px] text-[var(--text-muted)]">
-                      {currentStepAi.mode === "gemini"
-                        ? "Live Gemini AI"
-                        : "Concept-Card Fallback"}
-                    </span>
-                  </div>
+                <div className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-card)] p-3 space-y-1 animate-fade-slide-up">
+                  <p className="text-xs font-bold text-[var(--text-primary)]">
+                    {currentStepAi.headline}
+                  </p>
                   <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
                     {currentStepAi.explanation}
-                  </p>
-                  <p className="text-[11px] font-medium text-[var(--accent-cyan)]">
-                    Key rule: {currentStepAi.keyTakeaway}
                   </p>
                 </div>
               )}
             </div>
 
-            {/* Right: Live Trace Table (builds step by step) */}
-            <div className="lg:col-span-5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card-soft)]/35 p-4 space-y-3">
+            {/* Live Trace Table */}
+            <div className="lg:col-span-5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card-soft)]/30 p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="font-display text-xs font-bold text-[var(--text-primary)]">
-                  Live Trace Table
+                  Trace Table
                 </h3>
                 <span className="font-mono text-[10px] text-[var(--text-muted)]">
-                  Zero-based indices
+                  0-based
                 </span>
               </div>
 
@@ -784,7 +982,7 @@ export function HeroIntro({
                       return (
                         <tr
                           key={row.stepNumber}
-                          className={`border-b last:border-b-0 border-[var(--border-subtle)]/70 ${
+                          className={`border-b last:border-b-0 border-[var(--border-subtle)]/70 animate-fade-slide-up ${
                             isCurrent
                               ? "bg-[var(--accent-cyan-soft)]/45 text-[var(--text-primary)] font-semibold"
                               : "text-[var(--text-secondary)]"
@@ -807,31 +1005,10 @@ export function HeroIntro({
                   </tbody>
                 </table>
               </div>
-
-              <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
-                Notice how every row records{" "}
-                <code className="font-mono text-[var(--text-primary)]">
-                  low
-                </code>
-                ,{" "}
-                <code className="font-mono text-[var(--text-primary)]">
-                  high
-                </code>
-                ,{" "}
-                <code className="font-mono text-[var(--text-primary)]">
-                  mid
-                </code>
-                ,{" "}
-                <code className="font-mono text-[var(--text-primary)]">
-                  arr[mid]
-                </code>
-                , and the boundary update—that&apos;s the exact pattern
-                you&apos;ll trace below.
-              </p>
             </div>
           </div>
 
-          {/* Stage 2 Footer Action Bar */}
+          {/* Stage 2 Footer Bar */}
           <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-[var(--border-subtle)] pt-3.5">
             <div className="flex flex-wrap items-center gap-2">
               <button
@@ -843,7 +1020,7 @@ export function HeroIntro({
                 className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card-soft)] px-3 py-2 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
               >
                 <ChevronLeft className="h-3.5 w-3.5" />
-                <span>Back to Concepts</span>
+                <span>Concepts</span>
               </button>
 
               <button
@@ -859,9 +1036,9 @@ export function HeroIntro({
             <button
               type="button"
               onClick={onStartPractice}
-              className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent-orange)] hover:bg-[var(--accent-orange-hover)] px-4 py-2 text-xs sm:text-sm font-semibold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent-orange)] hover:bg-[var(--accent-orange-hover)] px-4 py-2 text-xs sm:text-sm font-semibold text-white whitespace-nowrap shrink-0 transition-all hover:shadow-sm cursor-pointer"
             >
-              <span>Start Official Practice Problem</span>
+              <span>Start Practice</span>
               <ArrowDown className="h-3.5 w-3.5" />
             </button>
           </div>

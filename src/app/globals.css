@@ -3,9 +3,9 @@
 
 :root,
 [data-theme="light"] {
-  --bg-page: #f8fafc;
+  --bg-page: #f4f7fb;
   --bg-card: #ffffff;
-  --bg-card-soft: #f1f5f9;
+  --bg-card-soft: #eef3f9;
   --bg-input: #f8fafc;
   --bg-tile: #ffffff;
   --border-subtle: #e2e8f0;
@@ -24,32 +24,38 @@
   --accent-amber-soft: rgba(180, 83, 9, 0.11);
   --accent-rose: #be123c;
   --accent-rose-soft: rgba(190, 18, 60, 0.1);
-  --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.05), 0 8px 24px -16px rgba(15, 23, 42, 0.08);
+  --glow-cyan: rgba(2, 132, 199, 0.08);
+  --glow-orange: rgba(234, 88, 12, 0.06);
+  --grid-dot: rgba(15, 23, 42, 0.055);
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 14px 32px -18px rgba(15, 23, 42, 0.12);
 }
 
 [data-theme="dark"] {
-  --bg-page: #0b1120;
-  --bg-card: #111827;
-  --bg-card-soft: #1a2438;
-  --bg-input: #0e1627;
-  --bg-tile: #162036;
-  --border-subtle: #1f2d45;
-  --border-strong: #334766;
+  --bg-page: #070d19;
+  --bg-card: #0f172a;
+  --bg-card-soft: #17233a;
+  --bg-input: #0c1425;
+  --bg-tile: #142038;
+  --border-subtle: #1e2d48;
+  --border-strong: #32486d;
   --text-primary: #f1f5f9;
   --text-secondary: #cbd5e1;
   --text-muted: #94a3b8;
   --accent-orange: #f97316;
   --accent-orange-hover: #ea580c;
-  --accent-orange-soft: rgba(249, 115, 22, 0.14);
+  --accent-orange-soft: rgba(249, 115, 22, 0.15);
   --accent-cyan: #38bdf8;
-  --accent-cyan-soft: rgba(56, 189, 248, 0.13);
+  --accent-cyan-soft: rgba(56, 189, 248, 0.14);
   --accent-emerald: #34d399;
-  --accent-emerald-soft: rgba(52, 211, 153, 0.13);
+  --accent-emerald-soft: rgba(52, 211, 153, 0.14);
   --accent-amber: #fbbf24;
-  --accent-amber-soft: rgba(251, 191, 36, 0.13);
+  --accent-amber-soft: rgba(251, 191, 36, 0.14);
   --accent-rose: #fb7185;
-  --accent-rose-soft: rgba(251, 113, 133, 0.14);
-  --shadow-card: 0 10px 28px -18px rgba(0, 0, 0, 0.55);
+  --accent-rose-soft: rgba(251, 113, 133, 0.15);
+  --glow-cyan: rgba(56, 189, 248, 0.11);
+  --glow-orange: rgba(249, 115, 22, 0.08);
+  --grid-dot: rgba(148, 163, 184, 0.08);
+  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 18px 40px -22px rgba(0, 0, 0, 0.72);
 }
 
 * {
@@ -63,13 +69,17 @@ body {
   min-height: 100%;
   background-color: var(--bg-page);
   color: var(--text-primary);
-  transition: background-color 0.2s cubic-bezier(0.16, 1, 0.3, 1),
-    color 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: background-color 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+    color 0.25s cubic-bezier(0.16, 1, 0.3, 1);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
 body {
+  background-image:
+    radial-gradient(ellipse 65% 40% at 15% 0%, var(--glow-cyan), transparent 70%),
+    radial-gradient(ellipse 55% 35% at 88% 4%, var(--glow-orange), transparent 70%);
+  background-attachment: fixed;
   font-family:
     var(--font-sans),
     ui-sans-serif,
@@ -117,6 +127,12 @@ pre,
   font-variant-numeric: tabular-nums;
 }
 
+/* Subtle engineering dot-grid background for interactive visual stages */
+.studio-dot-grid {
+  background-image: radial-gradient(var(--grid-dot) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
 /* Remove native browser spinners on numeric stepper inputs */
 input[type="number"]::-webkit-outer-spin-button,
 input[type="number"]::-webkit-inner-spin-button {
@@ -137,6 +153,79 @@ select:focus-visible {
   outline-offset: 2px;
 }
 
+/* Smooth view & card reveal animations */
+@keyframes fadeSlideUp {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes scalePop {
+  0% {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Binary Search Scanner Loader animations */
+@keyframes bisectSweep {
+  0% {
+    transform: translateX(0%);
+  }
+  28% {
+    transform: translateX(300%);
+  }
+  56% {
+    transform: translateX(500%);
+  }
+  82% {
+    transform: translateX(400%);
+  }
+  100% {
+    transform: translateX(0%);
+  }
+}
+
+@keyframes loaderBarWave {
+  0%,
+  100% {
+    opacity: 0.32;
+    transform: scaleY(0.84);
+  }
+  50% {
+    opacity: 1;
+    transform: scaleY(1.06);
+  }
+}
+
+@keyframes shimmerSlide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+@keyframes pointerBounce {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2.5px);
+  }
+}
+
 @keyframes rotomFloat {
   0%,
   100% {
@@ -153,12 +242,12 @@ select:focus-visible {
 @keyframes rotomPulse {
   0%,
   100% {
-    opacity: 0.5;
+    opacity: 0.48;
     transform: scale(1);
   }
   50% {
     opacity: 0.85;
-    transform: scale(1.05);
+    transform: scale(1.06);
   }
 }
 
@@ -170,6 +259,31 @@ select:focus-visible {
   50% {
     transform: translateY(-1.5px) scale(1.03);
   }
+}
+
+.animate-fade-slide-up {
+  animation: fadeSlideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-scale-pop {
+  animation: scalePop 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-bisect-sweep {
+  animation: bisectSweep 2.1s cubic-bezier(0.45, 0, 0.2, 1) infinite;
+}
+
+.animate-loader-bar {
+  animation: loaderBarWave 1.35s ease-in-out infinite;
+  transform-origin: bottom;
+}
+
+.animate-shimmer-slide {
+  animation: shimmerSlide 1.6s ease-in-out infinite;
+}
+
+.animate-pointer-bounce {
+  animation: pointerBounce 1.5s ease-in-out infinite;
 }
 
 .animate-rotom-float {
@@ -185,9 +299,117 @@ select:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .animate-fade-slide-up,
+  .animate-scale-pop,
+  .animate-bisect-sweep,
+  .animate-loader-bar,
+  .animate-shimmer-slide,
+  .animate-pointer-bounce,
   .animate-rotom-float,
   .animate-rotom-pulse,
   .animate-rotom-spark {
     animation: none;
   }
+}
+
+/* ================= Redesign: Tokyo-night × washi theme, motion & Japanese motifs ================= */
+:root {
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+[data-theme="light"] {
+  --bg-page: #f6f1e9; --bg-card: rgba(255, 252, 246, 0.86); --bg-card-soft: rgba(239, 231, 218, 0.8);
+  --bg-input: rgba(251, 247, 239, 0.9); --bg-tile: rgba(255, 252, 246, 0.9);
+  --border-subtle: #e4d8c5; --border-strong: #cdbda3;
+  --accent-orange: #d9432b; --accent-orange-hover: #b8331e; --accent-orange-soft: rgba(217, 67, 43, 0.1);
+  --accent-cyan: #2b5a8a; --accent-cyan-soft: rgba(43, 90, 138, 0.1);
+  --glow-cyan: rgba(43, 90, 138, 0.09); --glow-orange: rgba(217, 67, 43, 0.09);
+}
+[data-theme="dark"] {
+  --bg-page: #080a1a; --bg-card: rgba(16, 19, 42, 0.8); --bg-card-soft: rgba(28, 33, 66, 0.72);
+  --bg-input: rgba(10, 12, 30, 0.82); --bg-tile: rgba(26, 31, 62, 0.8);
+  --border-subtle: rgba(129, 140, 248, 0.17); --border-strong: rgba(129, 140, 248, 0.36);
+  --accent-orange: #ff6b57; --accent-orange-hover: #ff4d37; --accent-orange-soft: rgba(255, 107, 87, 0.16);
+  --accent-cyan: #8ab4ff; --accent-cyan-soft: rgba(138, 180, 255, 0.15);
+  --glow-cyan: rgba(99, 102, 241, 0.16); --glow-orange: rgba(255, 107, 87, 0.1);
+}
+html { background-color: var(--bg-page); scroll-behavior: smooth; }
+body { background-color: transparent; background-image: none; }
+::selection { background: rgba(249, 168, 212, 0.35); }
+* { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+
+/* Smoothness: every interactive element eases; buttons lift and press */
+button, a, input, textarea, select, [role="button"] {
+  transition: transform 0.28s var(--ease-out), background-color 0.25s, border-color 0.25s,
+    color 0.25s, box-shadow 0.35s var(--ease-out), opacity 0.25s;
+}
+button:not(:disabled):hover { transform: translateY(-1px); }
+button:not(:disabled):active { transform: scale(0.95); transition-duration: 0.08s; }
+input:focus, textarea:focus { box-shadow: 0 0 0 3px var(--accent-cyan-soft), 0 0 22px -6px var(--accent-cyan); }
+
+/* Cards: frosted glass over the backdrop, soft glow on hover */
+[class*="shadow-card"] {
+  backdrop-filter: blur(14px) saturate(1.25);
+  -webkit-backdrop-filter: blur(14px) saturate(1.25);
+  transition: transform 0.4s var(--ease-out), box-shadow 0.4s var(--ease-out), border-color 0.3s;
+}
+[class*="shadow-card"]:hover { border-color: var(--border-strong); box-shadow: var(--shadow-card), 0 0 32px -12px var(--accent-orange); }
+
+/* Staggered entrance for the main column */
+main > * { animation: fadeSlideUp 0.7s var(--ease-out) both; }
+main > *:nth-child(2) { animation-delay: 70ms; } main > *:nth-child(3) { animation-delay: 140ms; }
+main > *:nth-child(4) { animation-delay: 210ms; } main > *:nth-child(5) { animation-delay: 280ms; }
+main > *:nth-child(n + 6) { animation-delay: 350ms; }
+
+/* ---------- Japanese backdrop ---------- */
+.jp-backdrop {
+  position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
+  --jp-ink: rgba(165, 180, 252, 0.075);
+  background: radial-gradient(ellipse 60% 40% at 12% 0%, var(--glow-cyan), transparent 70%),
+    radial-gradient(ellipse 50% 40% at 90% 8%, var(--glow-orange), transparent 70%);
+}
+[data-theme="light"] .jp-backdrop { --jp-ink: rgba(120, 53, 15, 0.07); }
+.jp-spot { position: absolute; inset: 0; background: radial-gradient(440px circle at var(--mx, 50%) var(--my, 30%), var(--glow-orange), transparent 70%); opacity: 0.8; }
+.jp-sun { position: absolute; top: -9vmin; right: -7vmin; width: 44vmin; height: 44vmin; border-radius: 50%;
+  background: radial-gradient(circle, var(--accent-orange) 0%, transparent 68%); opacity: 0.17; animation: rotomPulse 9s ease-in-out infinite; }
+.jp-kanji { position: absolute; writing-mode: vertical-rl; font-family: var(--font-jp), "Hiragino Mincho ProN", "Yu Mincho", serif;
+  font-weight: 700; line-height: 1.05; color: var(--jp-ink); user-select: none; animation: jpFloat 16s ease-in-out infinite; }
+.jp-torii { position: absolute; left: 3vw; bottom: 5vh; width: clamp(90px, 13vw, 190px); color: var(--accent-orange); opacity: 0.1; animation: jpFloat 18s ease-in-out infinite; }
+.jp-waves { position: absolute; inset: auto 0 0 0; height: 36vh; -webkit-mask-image: linear-gradient(to top, #000, transparent); mask-image: linear-gradient(to top, #000, transparent); }
+.jp-waves i { position: absolute; inset: 0; background: var(--accent-cyan); opacity: 0.17;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='30' viewBox='0 0 60 30'%3E%3Cg fill='none' stroke='black' stroke-width='1.2'%3E%3Ccircle cx='30' cy='30' r='28'/%3E%3Ccircle cx='30' cy='30' r='21'/%3E%3Ccircle cx='30' cy='30' r='14'/%3E%3Ccircle cx='30' cy='30' r='7'/%3E%3Ccircle cx='0' cy='15' r='28'/%3E%3Ccircle cx='0' cy='15' r='21'/%3E%3Ccircle cx='0' cy='15' r='14'/%3E%3Ccircle cx='0' cy='15' r='7'/%3E%3Ccircle cx='60' cy='15' r='28'/%3E%3Ccircle cx='60' cy='15' r='21'/%3E%3Ccircle cx='60' cy='15' r='14'/%3E%3Ccircle cx='60' cy='15' r='7'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 60px 30px repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='30' viewBox='0 0 60 30'%3E%3Cg fill='none' stroke='black' stroke-width='1.2'%3E%3Ccircle cx='30' cy='30' r='28'/%3E%3Ccircle cx='30' cy='30' r='21'/%3E%3Ccircle cx='30' cy='30' r='14'/%3E%3Ccircle cx='30' cy='30' r='7'/%3E%3Ccircle cx='0' cy='15' r='28'/%3E%3Ccircle cx='0' cy='15' r='21'/%3E%3Ccircle cx='0' cy='15' r='14'/%3E%3Ccircle cx='0' cy='15' r='7'/%3E%3Ccircle cx='60' cy='15' r='28'/%3E%3Ccircle cx='60' cy='15' r='21'/%3E%3Ccircle cx='60' cy='15' r='14'/%3E%3Ccircle cx='60' cy='15' r='7'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 60px 30px repeat;
+  animation: jpWaves 24s linear infinite; }
+.jp-petal { position: absolute; top: -5vh; background: linear-gradient(135deg, #fbcfe8, #f472b6); border-radius: 80% 0 80% 0; opacity: 0; animation: jpFall linear infinite; }
+@keyframes jpFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-14px); } }
+@keyframes jpWaves { to { -webkit-mask-position: 60px 0; mask-position: 60px 0; } }
+@keyframes jpFall {
+  0% { transform: translate(0, 0) rotate(0deg); opacity: 0; }
+  10% { opacity: 0.55; } 90% { opacity: 0.4; }
+  100% { transform: translate(14vw, 108vh) rotate(560deg); opacity: 0; }
+}
+
+/* ---------- Loader: ensō ring + live binary search ---------- */
+.loader-shell { border: 1px solid var(--border-strong); background: var(--bg-card); backdrop-filter: blur(14px); box-shadow: var(--shadow-card), 0 0 36px -14px var(--accent-orange); }
+.enso { position: relative; display: grid; place-items: center; flex-shrink: 0; }
+.enso svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.enso-spin { animation: ensoSpin 2.6s linear infinite; }
+.enso-track { fill: none; stroke: var(--border-subtle); stroke-width: 2; }
+.enso-brush { fill: none; stroke: var(--accent-orange); stroke-width: 3.2; stroke-linecap: round; stroke-dasharray: 96 30; transform-origin: center; animation: ensoBreathe 2.6s ease-in-out infinite; filter: drop-shadow(0 0 4px var(--accent-orange)); }
+.enso-glyph { color: var(--text-primary); font-family: var(--font-jp), serif; animation: rotomSpark 1.8s ease-in-out infinite; }
+@keyframes ensoSpin { to { transform: rotate(360deg); } }
+@keyframes ensoBreathe { 0%, 100% { stroke-dasharray: 60 66; } 50% { stroke-dasharray: 104 22; } }
+.bsl-tile { position: relative; min-width: 34px; height: 34px; display: grid; place-items: center; border-radius: 8px; font-size: 12px; font-weight: 600;
+  border: 1px solid var(--border-subtle); transition: all 0.5s var(--ease-spring); }
+.tile-on { background: var(--accent-cyan-soft); color: var(--accent-cyan); border-color: var(--accent-cyan); }
+.tile-off { opacity: 0.22; transform: scale(0.82); color: var(--text-muted); }
+.tile-mid { background: var(--accent-orange); color: #fff; border-color: var(--accent-orange); transform: translateY(-6px) scale(1.1); box-shadow: 0 8px 18px -6px var(--accent-orange); }
+.tile-found { background: var(--accent-emerald); color: #04130d; border-color: var(--accent-emerald); transform: translateY(-8px) scale(1.18); box-shadow: 0 0 26px var(--accent-emerald); }
+.bsl-tag { position: absolute; bottom: -19px; font-style: normal; font-size: 11px; font-family: var(--font-jp), serif; color: var(--accent-orange); animation: fadeSlideUp 0.4s var(--ease-out) both; }
+.bsl-dim { color: var(--text-muted); }
+
+@media (prefers-reduced-motion: reduce) {
+  main > *, .jp-sun, .jp-kanji, .jp-torii, .jp-waves i, .jp-petal, .enso-spin, .enso-brush, .enso-glyph { animation: none !important; }
+  .jp-petal { display: none; }
+  html { scroll-behavior: auto; }
 }

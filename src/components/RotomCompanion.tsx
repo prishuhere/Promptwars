@@ -15,6 +15,7 @@ import {
   CompanionResponse,
 } from "@/lib/tutor/companion";
 import { RotomMood } from "@/lib/tutor/types";
+import { BinarySearchLoader } from "./BinarySearchLoader";
 
 export type RotomModelVariant = "plasma" | "dex";
 
@@ -592,7 +593,7 @@ export function RotomCompanion({
         <section
           role="dialog"
           aria-label="Rotom Binary Search Concept Q&A"
-          className="pointer-events-auto w-[calc(100vw-2rem)] sm:w-[368px] max-h-[72vh] flex flex-col rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-card)] shadow-xl overflow-hidden"
+          className="pointer-events-auto w-[calc(100vw-2rem)] sm:w-[368px] max-h-[72vh] flex flex-col rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-card)] shadow-xl overflow-hidden animate-scale-pop"
         >
           {/* Popover Header */}
           <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-card-soft)]/70 px-4 py-3">
@@ -674,7 +675,7 @@ export function RotomCompanion({
                   return (
                     <div
                       key={msg.id}
-                      className={`flex flex-col gap-1.5 ${
+                      className={`flex flex-col gap-1.5 animate-fade-slide-up ${
                         msg.role === "user" ? "items-end" : "items-start"
                       }`}
                     >
@@ -717,9 +718,10 @@ export function RotomCompanion({
 
                 {isSending && (
                   <div className="flex items-start">
-                    <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card-soft)] px-3 py-2 text-xs text-[var(--text-muted)]">
-                      Rotom is thinking...
-                    </div>
+                    <BinarySearchLoader
+                      variant="compact"
+                      label="Rotom is thinking..."
+                    />
                   </div>
                 )}
               </>

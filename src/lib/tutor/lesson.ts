@@ -559,8 +559,6 @@ export async function generateConceptLesson(
   return {
     ...fallback,
     mode: "concept-card",
-    fallbackNote: isGeminiConfigured()
-      ? "Concept-Card fallback active while AI provider retries."
-      : "Showing Concept-Card lesson. Add GEMINI_API_KEY in Settings > Secrets for live AI explanations.",
+    fallbackNote: "Concept-Card fallback active while AI provider is unavailable.",
   };
 }

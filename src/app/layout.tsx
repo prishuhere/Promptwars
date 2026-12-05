@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { JetBrains_Mono, Outfit, Plus_Jakarta_Sans } from "next/font/google";
+import { JetBrains_Mono, Outfit, Plus_Jakarta_Sans, Shippori_Mincho } from "next/font/google";
+import { JapaneseBackdrop } from "@/components/JapaneseBackdrop";
 import "./globals.css";
 
 const plusJakarta = Plus_Jakarta_Sans({
@@ -21,6 +22,13 @@ const jetbrainsMono = JetBrains_Mono({
   variable: "--font-mono",
   weight: ["400", "500", "600", "700"],
   display: "swap",
+});
+
+const shippori = Shippori_Mincho({
+  variable: "--font-jp",
+  weight: ["700"],
+  display: "swap",
+  preload: false,
 });
 
 const APP_TITLE = "Rotom — Teach, Don't Tell";
@@ -46,10 +54,13 @@ export default function RootLayout({
     <html
       lang="en"
       data-theme="dark"
-      className={`${plusJakarta.variable} ${outfit.variable} ${jetbrainsMono.variable}`}
+      className={`${plusJakarta.variable} ${outfit.variable} ${jetbrainsMono.variable} ${shippori.variable}`}
       suppressHydrationWarning
     >
-      <body>{children}</body>
+      <body>
+        <JapaneseBackdrop />
+        {children}
+      </body>
     </html>
   );
 }

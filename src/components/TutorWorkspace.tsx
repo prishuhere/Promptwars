@@ -188,7 +188,7 @@ export function TutorWorkspace() {
       : inputText.trim().length > 0);
 
   return (
-    <div className="min-h-screen flex bg-[var(--bg-page)]">
+    <div className="min-h-screen flex">
       {/* Collapsible Sticky Viewport Sidebar */}
       <Sidebar
         open={sidebarOpen}
@@ -458,13 +458,25 @@ export function TutorWorkspace() {
             </div>
           )}
 
-          {/* Compact Landing Hero & Interactive Mini Visualizer (hidden in Focus Mode) */}
+          {/* Compact Visual Learning Studio (hidden in Focus Mode) */}
           {!focus.focusModeOn && !heroCollapsed && (
-            <HeroIntro
-              onStartPractice={handleStartPractice}
-              onOpenCompanion={() => setCompanionOpen(true)}
-              onHideIntro={() => setHeroHidden(true)}
-            />
+            <>
+              <HeroIntro
+                onStartPractice={handleStartPractice}
+                onOpenCompanion={() => setCompanionOpen(true)}
+                onHideIntro={() => setHeroHidden(true)}
+              />
+              <div
+                aria-hidden="true"
+                className="flex items-center gap-3 pt-1"
+              >
+                <div className="h-px flex-1 bg-[var(--border-subtle)]" />
+                <span className="font-mono text-[10px] font-semibold uppercase tracking-widest text-[var(--text-muted)]">
+                  Practice Arena
+                </span>
+                <div className="h-px flex-1 bg-[var(--border-subtle)]" />
+              </div>
+            </>
           )}
 
           {/* Practice Problem Visualizer & Post-Run Step Replay */}

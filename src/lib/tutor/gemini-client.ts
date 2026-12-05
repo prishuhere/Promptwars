@@ -7,7 +7,10 @@ const PLACEHOLDER_KEY = "your_gemini_api_key_here";
 let cachedClient: { apiKey: string; client: GoogleGenAI } | null = null;
 
 export function getGeminiApiKey(): string | null {
-  const raw = process.env.GEMINI_API_KEY?.trim();
+  const raw =
+    process.env.GEMINI_API_KEY?.trim() ||
+    process.env.API_KEY?.trim() ||
+    process.env.GOOGLE_API_KEY?.trim();
   if (!raw || raw === PLACEHOLDER_KEY) return null;
   return raw;
 }
