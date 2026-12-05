@@ -35,6 +35,7 @@ import {
   BinarySearchArrowStage,
 } from "./BinarySearchArrowStage";
 import { BinarySearchLoader } from "./BinarySearchLoader";
+import { Tilt3DCard } from "./Tilt3DCard";
 
 type LandingExampleStep = ReturnType<typeof computeLandingExampleSteps>[number];
 
@@ -944,8 +945,10 @@ export function HeroIntro({
             key={activeTopic.id}
             className="lg:col-span-8 space-y-4 animate-fade-slide-up"
           >
-            {/* Visual Interactive Diagram */}
-            <ConceptVisualDiagram topicId={activeTopic.id} />
+            {/* Visual Interactive Diagram in 3D Tilt Frame */}
+            <Tilt3DCard className="rounded-xl">
+              <ConceptVisualDiagram topicId={activeTopic.id} />
+            </Tilt3DCard>
 
             {/* Concise Explanation + Rule + Soft Voice Listen */}
             <div className="space-y-2.5 px-0.5">

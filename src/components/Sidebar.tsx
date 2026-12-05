@@ -217,7 +217,7 @@ export function Sidebar({
         <div
           onClick={onCloseMobile}
           aria-hidden="true"
-          className="fixed inset-0 z-40 bg-black/45 backdrop-blur-xs lg:hidden"
+          className="fixed inset-0 z-40 bg-black/55 lg:hidden"
         />
       )}
 

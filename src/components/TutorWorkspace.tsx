@@ -250,7 +250,7 @@ export function TutorWorkspace() {
       {/* Main Content Column */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Clean Single-Row Top Bar (zero collision with bottom-right companion) */}
-        <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-card)]/90 backdrop-blur-md">
+        <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-[0_8px_24px_-14px_rgba(0,0,0,0.45)]">
           <div className="px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
             {/* Zone 1: Menu & Wordmark */}
             <div className="flex items-center gap-3 min-w-0">

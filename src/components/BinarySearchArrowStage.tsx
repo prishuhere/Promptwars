@@ -1,6 +1,8 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
+import { Box, Layers } from "lucide-react";
+import { BinarySearch3DStage } from "./BinarySearch3DStage";
 
 export type ArrowStageDirection = "go-right" | "go-left" | "found" | "absent";
 
@@ -13,13 +15,13 @@ export interface BinarySearchArrowStageProps {
   direction: ArrowStageDirection;
   ariaLabel?: string;
   compact?: boolean;
+  defaultView?: "3d" | "2d";
 }
 
 /**
- * Arrow-driven Binary Search array visualizer with:
- * - Spring-gliding L / M / H pointer arrows above the tiles
- * - Smooth shrinking active search-range bracket
- * - Animated curved SVG jump & half-elimination arrows below the tiles
+ * Arrow-driven Binary Search array visualizer supporting:
+ * - Interactive 3D WebGL Arena (orbit, zoom, camera presets, spring-gliding 3D L/M/H arrows & curved 3D jump arrows)
+ * - Classic 2D animated SVG arrow diagram
  */
 export function BinarySearchArrowStage({
   array,
@@ -30,7 +32,9 @@ export function BinarySearchArrowStage({
   direction,
   ariaLabel = "Animated Binary Search pointers and directional arrows",
   compact = false,
+  defaultView = "3d",
 }: BinarySearchArrowStageProps) {
+  const [viewMode, setViewMode] = useState<"3d" | "2d">(defaultView);
   const n = array.length;
   if (n === 0) return null;
 
@@ -68,15 +72,115 @@ export function BinarySearchArrowStage({
 
   const midVal = hasMid ? array[mid] : null;
 
+  const captionBar = (
+    <div className="flex items-center justify-center pt-1">
+      {direction === "go-right" && hasMid && midVal !== null && (
+        <span className="inline-flex flex-wrap items-center justify-center gap-1.5 font-mono text-[11px] font-semibold text-[var(--accent-cyan)] animate-fade-slide-up">
+          <span>
+            {target} &gt; {midVal}
+          </span>
+          <span aria-hidden="true" className="animate-arrow-nudge-right inline-block">
+            →
+          </span>
+          <span>
+            Discard left half · Jump <strong>low = {mid + 1}</strong>
+          </span>
+        </span>
+      )}
+      {direction === "go-left" && hasMid && midVal !== null && (
+        <span className="inline-flex flex-wrap items-center justify-center gap-1.5 font-mono text-[11px] font-semibold text-[var(--accent-amber)] animate-fade-slide-up">
+          <span>
+            Jump <strong>high = {mid - 1}</strong> · Discard right half
+          </span>
+          <span aria-hidden="true" className="animate-arrow-nudge-left inline-block">
+            ←
+          </span>
+          <span>
+            {target} &lt; {midVal}
+          </span>
+        </span>
+      )}
+      {direction === "found" && hasMid && midVal !== null && (
+        <span className="inline-flex flex-wrap items-center justify-center gap-1.5 font-mono text-[11px] font-bold text-[var(--accent-emerald)] animate-fade-slide-up">
+          <span>↑</span>
+          <span>
+            Exact match! array[{mid}] = {midVal} = target ({target})
+          </span>
+        </span>
+      )}
+      {direction === "absent" && (
+        <span className="inline-flex flex-wrap items-center justify-center gap-1.5 font-mono text-[11px] font-bold text-[var(--accent-rose)] animate-fade-slide-up">
+          <span>
+            Pointers crossed (low {low} &gt; high {high}) · 0 slots left · Return -1
+          </span>
+        </span>
+      )}
+    </div>
+  );
+
   return (
-    <div role="region" aria-label={ariaLabel} className="space-y-1.5 select-none">
-      {/* 1. Top Gliding Pointer Arrows Track (L, M, H) */}
-      <div className="relative h-10 w-full" aria-hidden="true">
-        {hasRange && (
-          <>
-            {/* LOW gliding pointer arrow */}
-            <div
-              className="absolute top-0 flex flex-col items-center transition-all duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
+    <div role="region" aria-label={ariaLabel} className="space-y-2 select-none">
+      {/* Compact 3D / 2D Stage Switcher */}
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+          {viewMode === "3d" ? "Interactive 3D Arena" : "2D Arrow Diagram"}
+        </span>
+        <div
+          role="group"
+          aria-label="Visualizer dimension"
+          className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)] p-0.5"
+        >
+          <button
+            type="button"
+            onClick={() => setViewMode("3d")}
+            aria-pressed={viewMode === "3d"}
+            className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-mono text-[10px] font-semibold transition-colors cursor-pointer ${
+              viewMode === "3d"
+                ? "bg-[var(--accent-orange)] text-white"
+                : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            }`}
+          >
+            <Box className="h-3 w-3" />
+            <span>3D</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("2d")}
+            aria-pressed={viewMode === "2d"}
+            className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-mono text-[10px] font-semibold transition-colors cursor-pointer ${
+              viewMode === "2d"
+                ? "bg-[var(--accent-cyan)] text-[#041824]"
+                : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            }`}
+          >
+            <Layers className="h-3 w-3" />
+            <span>2D</span>
+          </button>
+        </div>
+      </div>
+
+      {viewMode === "3d" ? (
+        <div className="space-y-1.5">
+          <BinarySearch3DStage
+            array={array}
+            target={target}
+            low={low}
+            high={high}
+            mid={mid}
+            direction={direction}
+            heightClassName={compact ? "h-[250px] sm:h-[285px]" : "h-[275px] sm:h-[315px]"}
+          />
+          {captionBar}
+        </div>
+      ) : (
+        <div className="space-y-1.5">
+          {/* 1. Top Gliding Pointer Arrows Track (L, M, H) */}
+          <div className="relative h-10 w-full" aria-hidden="true">
+            {hasRange && (
+              <>
+                {/* LOW gliding pointer arrow */}
+                <div
+                  className="absolute top-0 flex flex-col items-center transition-all duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
               style={{
                 left: `${lowPct}%`,
                 transform: `translateX(calc(-50% + ${lowOffsetX}px))`,
@@ -458,51 +562,10 @@ export function BinarySearchArrowStage({
           )}
         </svg>
 
-        {/* Crisp directional caption paired with explicit text (no color-only signaling) */}
-        <div className="flex items-center justify-center -mt-1.5">
-          {direction === "go-right" && hasMid && midVal !== null && (
-            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold text-[var(--accent-cyan)] animate-fade-slide-up">
-              <span>
-                {target} &gt; {midVal}
-              </span>
-              <span aria-hidden="true" className="animate-arrow-nudge-right inline-block">
-                →
-              </span>
-              <span>
-                Discard left half · Jump <strong>low = {mid + 1}</strong>
-              </span>
-            </span>
-          )}
-          {direction === "go-left" && hasMid && midVal !== null && (
-            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold text-[var(--accent-amber)] animate-fade-slide-up">
-              <span>
-                Jump <strong>high = {mid - 1}</strong> · Discard right half
-              </span>
-              <span aria-hidden="true" className="animate-arrow-nudge-left inline-block">
-                ←
-              </span>
-              <span>
-                {target} &lt; {midVal}
-              </span>
-            </span>
-          )}
-          {direction === "found" && hasMid && midVal !== null && (
-            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold text-[var(--accent-emerald)] animate-fade-slide-up">
-              <span>↑</span>
-              <span>
-                Exact match! array[{mid}] = {midVal} = target ({target})
-              </span>
-            </span>
-          )}
-          {direction === "absent" && (
-            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold text-[var(--accent-rose)] animate-fade-slide-up">
-              <span>
-                Pointers crossed (low {low} &gt; high {high}) · 0 slots left · Return -1
-              </span>
-            </span>
-          )}
-        </div>
+        {captionBar}
       </div>
+        </div>
+      )}
     </div>
   );
 }

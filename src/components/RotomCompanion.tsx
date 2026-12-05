@@ -16,6 +16,7 @@ import {
 } from "@/lib/tutor/companion";
 import { RotomMood } from "@/lib/tutor/types";
 import { BinarySearchLoader } from "./BinarySearchLoader";
+import { Rotom3DAvatar } from "./Rotom3DAvatar";
 
 export type RotomModelVariant = "plasma" | "dex";
 
@@ -815,7 +816,7 @@ export function RotomCompanion({
             aria-live="polite"
             className={`${
               focusNudge ? "block" : "hidden md:block"
-            } max-w-[230px] rounded-xl border bg-[var(--bg-card)]/95 px-3 py-2 text-xs shadow-[var(--shadow-card)] backdrop-blur-md transition-colors ${meta.borderClass}`}
+            } max-w-[230px] rounded-xl border bg-[var(--bg-card)] px-3 py-2 text-xs shadow-[var(--shadow-card)] transition-colors ${meta.borderClass}`}
           >
             <button
               type="button"
@@ -863,9 +864,9 @@ export function RotomCompanion({
               : "Ask Rotom a Binary Search question"
           }
           title={isOpen ? "Close Rotom Q&A" : "Click to ask Rotom a question"}
-          className={`group relative flex h-13 w-15 sm:h-14 sm:w-16 items-center justify-center rounded-full cursor-pointer transition-transform ${
+          className={`group relative flex h-16 w-18 sm:h-18 sm:w-20 items-center justify-center rounded-full cursor-pointer transition-transform ${
             isOpen
-              ? "ring-2 ring-[var(--accent-cyan)]/60 bg-[var(--bg-card)]/80"
+              ? "ring-2 ring-[var(--accent-cyan)]/60 bg-[var(--bg-card)]/90"
               : ""
           }`}
         >
@@ -873,22 +874,31 @@ export function RotomCompanion({
             className="absolute inset-1 rounded-full blur-md animate-rotom-pulse"
             style={{ backgroundColor: `${meta.auraColor}38` }}
           />
-          {variant === "plasma" ? (
-            <PlasmaRotomSvg
-              auraColor={meta.auraColor}
-              pupilX={pupilShiftX}
-              pupilY={pupilShiftY}
-              effectiveMood={effectiveMood}
-              excited={sparkActive || isOpen}
-            />
-          ) : (
-            <DexRotomSvg
-              pupilX={pupilShiftX}
-              pupilY={pupilShiftY}
-              effectiveMood={effectiveMood}
-              excited={sparkActive || isOpen}
-            />
-          )}
+          <Rotom3DAvatar
+            auraColor={meta.auraColor}
+            excited={sparkActive || isOpen}
+            isScanning={effectiveMood === "scanning"}
+            isMastered={effectiveMood === "complete_mastered"}
+            variant={variant}
+            fallback={
+              variant === "plasma" ? (
+                <PlasmaRotomSvg
+                  auraColor={meta.auraColor}
+                  pupilX={pupilShiftX}
+                  pupilY={pupilShiftY}
+                  effectiveMood={effectiveMood}
+                  excited={sparkActive || isOpen}
+                />
+              ) : (
+                <DexRotomSvg
+                  pupilX={pupilShiftX}
+                  pupilY={pupilShiftY}
+                  effectiveMood={effectiveMood}
+                  excited={sparkActive || isOpen}
+                />
+              )
+            }
+          />
         </button>
       </div>
     </aside>

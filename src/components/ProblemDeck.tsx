@@ -4,10 +4,12 @@ import React, { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
   BookOpen,
+  Box,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  Layers,
   Pause,
   Play,
   Target,
@@ -24,6 +26,7 @@ import {
   ArrowStageDirection,
   BinarySearchArrowStage,
 } from "./BinarySearchArrowStage";
+import { BinarySearch3DStage } from "./BinarySearch3DStage";
 
 interface ProblemDeckProps {
   problemId: string;
@@ -41,6 +44,7 @@ export function ProblemDeck({
   const [notesOpen, setNotesOpen] = useState(false);
   const [activeStepIdx, setActiveStepIdx] = useState(0);
   const [isReplaying, setIsReplaying] = useState(false);
+  const [previewMode, setPreviewMode] = useState<"3d" | "2d">("3d");
 
   const voice = useSoftVoice(true);
   const {
@@ -236,17 +240,76 @@ export function ProblemDeck({
               ariaLabel="Worked Binary Search trace with animated pointer and jump arrows"
             />
           ) : (
-            <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-[repeat(auto-fit,minmax(58px,1fr))] gap-2">
-              {problem.array.map((val, idx) => (
-                <div key={idx} className="flex flex-col items-center gap-1.5">
-                  <div className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-tile)] py-2.5 px-1 text-center font-mono text-sm sm:text-base font-bold text-[var(--text-primary)] tabular-nums transition-all duration-300 hover:-translate-y-0.5 hover:border-[var(--accent-cyan)]/60">
-                    {val}
-                  </div>
-                  <span className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
-                    [{idx}]
-                  </span>
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+                  {previewMode === "3d"
+                    ? "Interactive 3D Array · Drag to orbit · Click any block"
+                    : "2D Array View"}
+                </span>
+                <div
+                  role="group"
+                  aria-label="Practice array dimension"
+                  className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)] p-0.5"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setPreviewMode("3d")}
+                    aria-pressed={previewMode === "3d"}
+                    className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-mono text-[10px] font-semibold transition-colors cursor-pointer ${
+                      previewMode === "3d"
+                        ? "bg-[var(--accent-orange)] text-white"
+                        : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    }`}
+                  >
+                    <Box className="h-3 w-3" />
+                    <span>3D</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewMode("2d")}
+                    aria-pressed={previewMode === "2d"}
+                    className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-mono text-[10px] font-semibold transition-colors cursor-pointer ${
+                      previewMode === "2d"
+                        ? "bg-[var(--accent-cyan)] text-[#041824]"
+                        : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    }`}
+                  >
+                    <Layers className="h-3 w-3" />
+                    <span>2D</span>
+                  </button>
                 </div>
-              ))}
+              </div>
+
+              {previewMode === "3d" ? (
+                <BinarySearch3DStage
+                  array={problem.array}
+                  target={problem.target}
+                  low={0}
+                  high={arrayLen - 1}
+                  mid={null}
+                  direction="go-right"
+                  previewOnly={true}
+                  heightClassName={
+                    arrayLen > 9
+                      ? "h-[235px] sm:h-[265px]"
+                      : "h-[250px] sm:h-[280px]"
+                  }
+                />
+              ) : (
+                <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-[repeat(auto-fit,minmax(58px,1fr))] gap-2">
+                  {problem.array.map((val, idx) => (
+                    <div key={idx} className="flex flex-col items-center gap-1.5">
+                      <div className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-tile)] py-2.5 px-1 text-center font-mono text-sm sm:text-base font-bold text-[var(--text-primary)] tabular-nums transition-all duration-300 hover:-translate-y-0.5 hover:border-[var(--accent-cyan)]/60">
+                        {val}
+                      </div>
+                      <span className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
+                        [{idx}]
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
