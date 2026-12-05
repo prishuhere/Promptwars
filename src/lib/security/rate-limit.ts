@@ -103,6 +103,7 @@ const globalForRateLimits = globalThis as unknown as {
     tutor: SlidingWindowRateLimiter;
     companion: SlidingWindowRateLimiter;
     lesson: SlidingWindowRateLimiter;
+    tts: SlidingWindowRateLimiter;
   };
 };
 
@@ -112,7 +113,13 @@ export function getApiRateLimiters() {
       tutor: new SlidingWindowRateLimiter({ limit: 60, windowMs: 60_000 }),
       companion: new SlidingWindowRateLimiter({ limit: 45, windowMs: 60_000 }),
       lesson: new SlidingWindowRateLimiter({ limit: 60, windowMs: 60_000 }),
+      tts: new SlidingWindowRateLimiter({ limit: 40, windowMs: 60_000 }),
     };
+  } else if (!globalForRateLimits.__rotomRateLimiters.tts) {
+    globalForRateLimits.__rotomRateLimiters.tts = new SlidingWindowRateLimiter({
+      limit: 40,
+      windowMs: 60_000,
+    });
   }
   return globalForRateLimits.__rotomRateLimiters;
 }

@@ -18,6 +18,11 @@ const DEPRECATED_MODELS = new Set([
 const VALID_MODEL_NAME_RE = /^[a-z0-9][a-z0-9._-]{1,63}$/i;
 
 let cachedClient: { apiKey: string; client: GoogleGenAI } | null = null;
+let cachedTtsClient: { apiKey: string; client: GoogleGenAI } | null = null;
+const TTS_AUDIO_CACHE = new Map<string, string>();
+const MAX_TTS_CACHE_ENTRIES = 40;
+const TTS_MODEL = "gemini-3.8-flash-lite-tts";
+const TTS_TIMEOUT_MS = 10_000;
 
 export function getGeminiApiKey(): string | null {
   const raw =
@@ -72,6 +77,90 @@ export function getGeminiClient(): GoogleGenAI {
 
   cachedClient = { apiKey, client };
   return client;
+}
+
+/**
+ * Dedicated v1beta client for Gemini 3.8 TTS (speechMetadata & speechConfig require v1beta).
+ */
+export function getTtsGeminiClient(): GoogleGenAI {
+  const apiKey = getGeminiApiKey();
+  if (!apiKey) {
+    throw new Error("GEMINI_API_KEY is not configured.");
+  }
+
+  if (cachedTtsClient && cachedTtsClient.apiKey === apiKey) {
+    return cachedTtsClient.client;
+  }
+
+  const client = new GoogleGenAI({
+    apiKey,
+    apiVersion: "v1beta",
+    httpOptions: {
+      headers: {
+        "User-Agent": "aistudio-build",
+      },
+    },
+  });
+
+  cachedTtsClient = { apiKey, client };
+  return client;
+}
+
+/**
+ * Synthesizes a soft, calm WAV narration using gemini-3.8-flash-lite-tts with in-memory caching.
+ */
+export async function generateSoftSpeechWav(
+  spokenText: string
+): Promise<{ audioBase64: string; mimeType: "audio/wav" }> {
+  const normalized = spokenText.replace(/\s+/g, " ").trim();
+  const cached = TTS_AUDIO_CACHE.get(normalized);
+  if (cached) {
+    return { audioBase64: cached, mimeType: "audio/wav" };
+  }
+
+  const ttsAi = getTtsGeminiClient();
+  const response = await withTimeout(
+    ttsAi.models.generateContent({
+      model: TTS_MODEL,
+      contents: [
+        {
+          role: "user",
+          parts: [
+            {
+              text: normalized,
+              speechMetadata: {
+                style:
+                  "Very soft, gentle, calm, warm tutor voice speaking smoothly at a relaxed teaching pace",
+              },
+            },
+          ],
+        },
+      ],
+      config: {
+        responseModalities: ["AUDIO"],
+        speechConfig: {
+          voiceConfig: {
+            prebuiltVoiceConfig: { voiceName: "Zephyr" },
+          },
+        },
+      },
+    }),
+    TTS_TIMEOUT_MS
+  );
+
+  const base64Audio =
+    response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+  if (!base64Audio) {
+    throw new Error("TTS model returned no audio data.");
+  }
+
+  if (TTS_AUDIO_CACHE.size >= MAX_TTS_CACHE_ENTRIES) {
+    const oldestKey = TTS_AUDIO_CACHE.keys().next().value;
+    if (oldestKey) TTS_AUDIO_CACHE.delete(oldestKey);
+  }
+  TTS_AUDIO_CACHE.set(normalized, base64Audio);
+
+  return { audioBase64: base64Audio, mimeType: "audio/wav" };
 }
 
 function isTransientGeminiError(error: unknown): boolean {

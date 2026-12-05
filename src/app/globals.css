@@ -408,8 +408,40 @@ main > *:nth-child(n + 6) { animation-delay: 350ms; }
 .bsl-tag { position: absolute; bottom: -19px; font-style: normal; font-size: 11px; font-family: var(--font-jp), serif; color: var(--accent-orange); animation: fadeSlideUp 0.4s var(--ease-out) both; }
 .bsl-dim { color: var(--text-muted); }
 
+/* ---------- Animated directional arrows & soft voice wave ---------- */
+@keyframes arrowDashFlow {
+  from { stroke-dashoffset: 32; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes arrowNudgeRight {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(4px); }
+}
+@keyframes arrowNudgeLeft {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(-4px); }
+}
+@keyframes voiceWaveBar {
+  0%, 100% { transform: scaleY(0.35); opacity: 0.65; }
+  50% { transform: scaleY(1); opacity: 1; }
+}
+.animate-arrow-flow {
+  animation: arrowDashFlow 1.15s linear infinite;
+}
+.animate-arrow-nudge-right {
+  animation: arrowNudgeRight 1.3s ease-in-out infinite;
+}
+.animate-arrow-nudge-left {
+  animation: arrowNudgeLeft 1.3s ease-in-out infinite;
+}
+.animate-voice-bar {
+  transform-origin: bottom;
+  animation: voiceWaveBar 0.9s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  main > *, .jp-sun, .jp-kanji, .jp-torii, .jp-waves i, .jp-petal, .enso-spin, .enso-brush, .enso-glyph { animation: none !important; }
+  main > *, .jp-sun, .jp-kanji, .jp-torii, .jp-waves i, .jp-petal, .enso-spin, .enso-brush, .enso-glyph,
+  .animate-arrow-flow, .animate-arrow-nudge-right, .animate-arrow-nudge-left, .animate-voice-bar { animation: none !important; }
   .jp-petal { display: none; }
   html { scroll-behavior: auto; }
 }

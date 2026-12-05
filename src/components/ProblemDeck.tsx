@@ -11,11 +11,19 @@ import {
   Pause,
   Play,
   Target,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import {
   computeBinarySearchSolution,
   CONCEPT_CARD,
+  TraceIteration,
 } from "@/lib/tutor/concept-card";
+import { useSoftVoice } from "@/hooks/useSoftVoice";
+import {
+  ArrowStageDirection,
+  BinarySearchArrowStage,
+} from "./BinarySearchArrowStage";
 
 interface ProblemDeckProps {
   problemId: string;
@@ -34,40 +42,117 @@ export function ProblemDeck({
   const [activeStepIdx, setActiveStepIdx] = useState(0);
   const [isReplaying, setIsReplaying] = useState(false);
 
+  const voice = useSoftVoice(true);
+  const {
+    voiceEnabled,
+    isSpeaking,
+    toggleVoice,
+    speak,
+    stop: stopVoice,
+  } = voice;
+
   const solution = useMemo(
     () => computeBinarySearchSolution(problemId),
     [problemId]
   );
   const { problem, trace, finalIndex, found, inspections } = solution;
 
+  const buildTraceSpeech = (step: TraceIteration): string => {
+    if (step.found) {
+      return `Iteration ${step.iteration}. Low is ${step.low} and high is ${step.high}, so mid is ${step.mid} with value ${step.arrayAtMid}. Target ${problem.target} is found at index ${step.mid}.`;
+    }
+    const moveHint =
+      step.arrayAtMid < problem.target
+        ? `Target ${problem.target} is greater than ${step.arrayAtMid}, so follow the right arrow and set low to ${step.mid + 1}.`
+        : `Target ${problem.target} is smaller than ${step.arrayAtMid}, so follow the left arrow and set high to ${step.mid - 1}.`;
+    return `Iteration ${step.iteration}. Low is ${step.low}, high is ${step.high}, mid is ${step.mid} with value ${step.arrayAtMid}. ${moveHint}`;
+  };
+
   useEffect(() => {
+    stopVoice();
     setActiveStepIdx(0);
     setIsReplaying(false);
-  }, [problemId, isComplete]);
-
-  // Interactive auto-step playback after completion (StrictMode-pure)
-  useEffect(() => {
-    if (!isReplaying || !isComplete || trace.length <= 1) return;
-    if (activeStepIdx >= trace.length - 1) {
-      setIsReplaying(false);
-      return;
-    }
-
-    const timer = window.setTimeout(() => {
-      setActiveStepIdx((prev) => Math.min(prev + 1, trace.length - 1));
-    }, 1250);
-
-    return () => window.clearTimeout(timer);
-  }, [isReplaying, isComplete, activeStepIdx, trace.length]);
+  }, [problemId, isComplete, stopVoice]);
 
   const activeStep =
     isComplete && trace.length > 0 ? trace[activeStepIdx] ?? trace[0] : null;
 
+  const activeDirection: ArrowStageDirection = activeStep
+    ? activeStep.found
+      ? "found"
+      : activeStep.arrayAtMid < problem.target
+      ? "go-right"
+      : "go-left"
+    : "absent";
+
+  // Interactive auto-step playback after completion (synced with soft voice when enabled)
+  useEffect(() => {
+    if (!isReplaying || !isComplete || !activeStep) return;
+
+    let cancelled = false;
+    let timer: number | null = null;
+
+    const scheduleNext = () => {
+      if (cancelled) return;
+      if (activeStepIdx >= trace.length - 1) {
+        timer = window.setTimeout(() => {
+          if (!cancelled) setIsReplaying(false);
+        }, 350);
+        return;
+      }
+      timer = window.setTimeout(() => {
+        if (!cancelled) {
+          setActiveStepIdx((prev) => Math.min(prev + 1, trace.length - 1));
+        }
+      }, 650);
+    };
+
+    if (voiceEnabled) {
+      speak(buildTraceSpeech(activeStep), { onEnd: scheduleNext });
+    } else {
+      if (activeStepIdx >= trace.length - 1) {
+        setIsReplaying(false);
+        return;
+      }
+      timer = window.setTimeout(() => {
+        if (!cancelled) {
+          setActiveStepIdx((prev) => Math.min(prev + 1, trace.length - 1));
+        }
+      }, 1350);
+    }
+
+    return () => {
+      cancelled = true;
+      if (timer !== null) window.clearTimeout(timer);
+      stopVoice();
+    };
+  }, [
+    isReplaying,
+    isComplete,
+    activeStepIdx,
+    activeStep,
+    trace.length,
+    voiceEnabled,
+    speak,
+    stopVoice,
+    problem.target,
+  ]);
+
   const arrayLen = problem.array.length;
+
+  const handleSelectStep = (idx: number) => {
+    setIsReplaying(false);
+    setActiveStepIdx(idx);
+    const chosen = trace[idx];
+    if (chosen && voiceEnabled) {
+      speak(buildTraceSpeech(chosen));
+    }
+  };
 
   const handleToggleReplay = () => {
     if (isReplaying) {
       setIsReplaying(false);
+      stopVoice();
       return;
     }
     if (activeStepIdx >= trace.length - 1) {
@@ -139,53 +224,29 @@ export function ProblemDeck({
                 length = 0 · initial low = 0, high = -1
               </p>
             </div>
+          ) : activeStep !== null ? (
+            <BinarySearchArrowStage
+              array={problem.array}
+              target={problem.target}
+              low={activeStep.low}
+              high={activeStep.high}
+              mid={activeStep.mid}
+              direction={activeDirection}
+              compact={arrayLen > 9}
+              ariaLabel="Worked Binary Search trace with animated pointer and jump arrows"
+            />
           ) : (
             <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-[repeat(auto-fit,minmax(58px,1fr))] gap-2">
-              {problem.array.map((val, idx) => {
-                const inRange =
-                  activeStep === null ||
-                  (idx >= activeStep.low && idx <= activeStep.high);
-                const isMid = activeStep !== null && idx === activeStep.mid;
-                const isLow = activeStep !== null && idx === activeStep.low;
-                const isHigh = activeStep !== null && idx === activeStep.high;
-
-                return (
-                  <div key={idx} className="flex flex-col items-center gap-1.5">
-                    <div
-                      className={`w-full rounded-xl border py-2.5 px-1 text-center font-mono text-sm sm:text-base font-bold tabular-nums transition-all duration-300 ${
-                        isMid
-                          ? activeStep?.found
-                            ? "border-[var(--accent-emerald)] bg-[var(--accent-emerald-soft)] text-[var(--accent-emerald)] ring-2 ring-[var(--accent-emerald)]/30 -translate-y-1 scale-[1.03]"
-                            : "border-[var(--accent-orange)] bg-[var(--accent-orange-soft)] text-[var(--accent-orange)] ring-2 ring-[var(--accent-orange)]/25 -translate-y-1 scale-[1.03]"
-                          : inRange
-                          ? "border-[var(--border-strong)] bg-[var(--bg-tile)] text-[var(--text-primary)] hover:-translate-y-0.5 hover:border-[var(--accent-cyan)]/60"
-                          : "border-[var(--border-subtle)] bg-[var(--bg-page)]/40 text-[var(--text-muted)] opacity-30 scale-[0.97]"
-                      }`}
-                    >
-                      {val}
-                    </div>
-                    <span className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
-                      [{idx}]
-                    </span>
-
-                    {activeStep !== null && (
-                      <div className="flex items-center justify-center gap-1 min-h-[16px] font-mono text-[10px] font-bold">
-                        {isLow && (
-                          <span className="text-[var(--accent-cyan)]">L</span>
-                        )}
-                        {isMid && (
-                          <span className="text-[var(--accent-orange)] animate-pointer-bounce">
-                            M
-                          </span>
-                        )}
-                        {isHigh && (
-                          <span className="text-[var(--accent-amber)]">H</span>
-                        )}
-                      </div>
-                    )}
+              {problem.array.map((val, idx) => (
+                <div key={idx} className="flex flex-col items-center gap-1.5">
+                  <div className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-tile)] py-2.5 px-1 text-center font-mono text-sm sm:text-base font-bold text-[var(--text-primary)] tabular-nums transition-all duration-300 hover:-translate-y-0.5 hover:border-[var(--accent-cyan)]/60">
+                    {val}
                   </div>
-                );
-              })}
+                  <span className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
+                    [{idx}]
+                  </span>
+                </div>
+              ))}
             </div>
           )}
 
@@ -214,14 +275,32 @@ export function ProblemDeck({
 
             {trace.length > 0 && (
               <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={toggleVoice}
+                  aria-pressed={voiceEnabled}
+                  aria-label={voiceEnabled ? "Mute replay voice" : "Enable soft replay voice"}
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    voiceEnabled
+                      ? "border-[var(--accent-cyan)]/55 bg-[var(--accent-cyan-soft)] text-[var(--accent-cyan)]"
+                      : "border-[var(--border-subtle)] bg-[var(--bg-card-soft)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                  }`}
+                >
+                  {voiceEnabled ? (
+                    <Volume2 className="h-3.5 w-3.5" />
+                  ) : (
+                    <VolumeX className="h-3.5 w-3.5" />
+                  )}
+                  <span>{isSpeaking ? "Speaking" : voiceEnabled ? "Soft Voice" : "Muted"}</span>
+                </button>
+
                 {trace.length > 1 && (
                   <>
                     <button
                       type="button"
-                      onClick={() => {
-                        setIsReplaying(false);
-                        setActiveStepIdx((i) => Math.max(0, i - 1));
-                      }}
+                      onClick={() =>
+                        handleSelectStep(Math.max(0, activeStepIdx - 1))
+                      }
                       disabled={activeStepIdx === 0}
                       aria-label="Previous iteration"
                       className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card-soft)] p-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-35 cursor-pointer"
@@ -245,12 +324,11 @@ export function ProblemDeck({
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
-                        setIsReplaying(false);
-                        setActiveStepIdx((i) =>
-                          Math.min(trace.length - 1, i + 1)
-                        );
-                      }}
+                      onClick={() =>
+                        handleSelectStep(
+                          Math.min(trace.length - 1, activeStepIdx + 1)
+                        )
+                      }
                       disabled={activeStepIdx === trace.length - 1}
                       aria-label="Next iteration"
                       className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card-soft)] p-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-35 cursor-pointer"
@@ -265,10 +343,7 @@ export function ProblemDeck({
                     <button
                       key={step.iteration}
                       type="button"
-                      onClick={() => {
-                        setIsReplaying(false);
-                        setActiveStepIdx(i);
-                      }}
+                      onClick={() => handleSelectStep(i)}
                       className={`rounded-md px-2.5 py-1 text-xs font-mono font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                         activeStepIdx === i
                           ? "bg-[var(--accent-cyan)] text-[#041824]"
@@ -333,10 +408,7 @@ export function ProblemDeck({
                       {trace.map((row, idx) => (
                         <tr
                           key={row.iteration}
-                          onClick={() => {
-                            setIsReplaying(false);
-                            setActiveStepIdx(idx);
-                          }}
+                          onClick={() => handleSelectStep(idx)}
                           className={`border-b border-[var(--border-subtle)]/50 cursor-pointer transition-colors ${
                             activeStepIdx === idx
                               ? "bg-[var(--accent-cyan-soft)]/45"

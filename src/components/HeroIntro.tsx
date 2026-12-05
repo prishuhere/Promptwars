@@ -15,7 +15,10 @@ import {
   PlayCircle,
   RotateCcw,
   Sparkles,
+  Square,
   StepForward,
+  Volume2,
+  VolumeX,
   X,
 } from "lucide-react";
 import {
@@ -26,7 +29,14 @@ import {
   LessonResponse,
   LessonStyle,
 } from "@/lib/tutor/lesson";
+import { useSoftVoice } from "@/hooks/useSoftVoice";
+import {
+  ArrowStageDirection,
+  BinarySearchArrowStage,
+} from "./BinarySearchArrowStage";
 import { BinarySearchLoader } from "./BinarySearchLoader";
+
+type LandingExampleStep = ReturnType<typeof computeLandingExampleSteps>[number];
 
 interface HeroIntroProps {
   onStartPractice: () => void;
@@ -40,7 +50,57 @@ const STYLE_BUTTONS: Array<{ id: LessonStyle; label: string }> = [
   { id: "analogy", label: "Analogy" },
 ];
 
-/** Visual diagram per concept pillar so learners understand at a glance instead of reading walls of text */
+function getExampleArrowDirection(
+  step: LandingExampleStep,
+  target: number
+): ArrowStageDirection {
+  if (step.status === "absent") return "absent";
+  if (step.status === "found") return "found";
+  if (step.midValue !== null && step.midValue < target) return "go-right";
+  return "go-left";
+}
+
+function buildExampleStepSpeech(
+  step: LandingExampleStep,
+  target: number
+): string {
+  const dir = getExampleArrowDirection(step, target);
+  if (dir === "absent") {
+    return `Step ${step.stepNumber}. Low is ${step.low} and high is ${step.high}. The arrows have crossed, so ${target} is not in the array.`;
+  }
+  if (dir === "found" && step.mid !== null && step.midValue !== null) {
+    return `Step ${step.stepNumber}. Low is ${step.low} and high is ${step.high}, giving middle index ${step.mid} with value ${step.midValue}. That matches target ${target}, so the search is complete.`;
+  }
+  if (dir === "go-right" && step.mid !== null && step.midValue !== null) {
+    return `Step ${step.stepNumber}. Low is ${step.low} and high is ${step.high}, so mid is ${step.mid} holding ${step.midValue}. Since ${target} is greater than ${step.midValue}, follow the right arrow to discard the left half and set low to ${step.mid + 1}.`;
+  }
+  if (step.mid !== null && step.midValue !== null) {
+    return `Step ${step.stepNumber}. Low is ${step.low} and high is ${step.high}, so mid is ${step.mid} holding ${step.midValue}. Since ${target} is smaller than ${step.midValue}, follow the left arrow to discard the right half and set high to ${step.mid - 1}.`;
+  }
+  return step.explanation;
+}
+
+/** Subtle 3-bar audio wave shown only while soft voice narration is actively speaking */
+function SoftVoiceWave() {
+  return (
+    <span className="inline-flex items-end gap-[2px] h-3" aria-hidden="true">
+      <span
+        className="w-[2px] h-2 rounded-full bg-current animate-voice-bar"
+        style={{ animationDelay: "0ms" }}
+      />
+      <span
+        className="w-[2px] h-3 rounded-full bg-current animate-voice-bar"
+        style={{ animationDelay: "160ms" }}
+      />
+      <span
+        className="w-[2px] h-2 rounded-full bg-current animate-voice-bar"
+        style={{ animationDelay: "320ms" }}
+      />
+    </span>
+  );
+}
+
+/** Arrow-driven visual diagram per concept pillar so learners grasp each rule in motion */
 function ConceptVisualDiagram({ topicId }: { topicId: ConceptTopicId }) {
   if (topicId === "sorted-intuition") {
     const bars = [
@@ -54,17 +114,48 @@ function ConceptVisualDiagram({ topicId }: { topicId: ConceptTopicId }) {
     ];
     return (
       <div className="studio-dot-grid rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)]/85 p-4 animate-scale-pop">
-        <div className="flex items-end justify-center gap-2 sm:gap-3 h-28 pt-2">
+        {/* Top target comparison arrow dropping onto MID */}
+        <div className="flex flex-col items-center mb-1" aria-hidden="true">
+          <span className="font-mono text-[10px] font-bold text-[var(--accent-orange)]">
+            Compare target (48) with MID (25)
+          </span>
+          <svg
+            width="16"
+            height="18"
+            viewBox="0 0 16 18"
+            className="text-[var(--accent-orange)] animate-pointer-bounce"
+          >
+            <line
+              x1="8"
+              y1="1"
+              x2="8"
+              y2="13"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+            />
+            <path
+              d="M3.5 9.5L8 15L12.5 9.5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </div>
+
+        <div className="flex items-end justify-center gap-2 sm:gap-3 h-24">
           {bars.map((bar, i) => (
             <div key={i} className="flex flex-col items-center gap-1.5 flex-1 max-w-[48px]">
               <div
-                style={{ height: `${bar.h * 0.78}px` }}
+                style={{ height: `${bar.h * 0.72}px` }}
                 className={`w-full rounded-t-lg border transition-all duration-300 flex items-start justify-center pt-1 font-mono text-[10px] font-bold tabular-nums ${
                   bar.side === "mid"
                     ? "border-[var(--accent-orange)] bg-[var(--accent-orange-soft)] text-[var(--accent-orange)] shadow-sm"
                     : bar.side === "right"
-                    ? "border-[var(--accent-cyan)]/60 bg-[var(--accent-cyan-soft)] text-[var(--accent-cyan)]"
-                    : "border-[var(--border-subtle)] bg-[var(--bg-card-soft)] text-[var(--text-muted)] opacity-45"
+                    ? "border-[var(--accent-cyan)]/70 bg-[var(--accent-cyan-soft)] text-[var(--accent-cyan)]"
+                    : "border-[var(--border-subtle)] bg-[var(--bg-card-soft)] text-[var(--text-muted)] opacity-35"
                 }`}
               >
                 {bar.v}
@@ -75,9 +166,40 @@ function ConceptVisualDiagram({ topicId }: { topicId: ConceptTopicId }) {
             </div>
           ))}
         </div>
-        <div className="mt-2.5 flex items-center justify-between text-[11px] font-mono border-t border-[var(--border-subtle)] pt-2">
-          <span className="text-[var(--text-muted)]">← All smaller (&lt; 25)</span>
-          <span className="text-[var(--accent-cyan)] font-semibold">All larger (&gt; 25) →</span>
+
+        {/* Animated diverging split arrows */}
+        <svg viewBox="0 0 600 32" className="w-full h-7 mt-1 overflow-visible" aria-hidden="true">
+          <defs>
+            <marker id="c1-left" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+              <path d="M0,1.5 L8.5,5 L0,8.5 Z" fill="var(--text-muted)" />
+            </marker>
+            <marker id="c1-right" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M0,1.5 L8.5,5 L0,8.5 Z" fill="var(--accent-cyan)" />
+            </marker>
+          </defs>
+          <path
+            d="M 280 14 L 70 14"
+            stroke="var(--text-muted)"
+            strokeOpacity="0.45"
+            strokeWidth="2.2"
+            strokeDasharray="6 5"
+            markerEnd="url(#c1-left)"
+          />
+          <path
+            d="M 320 14 L 530 14"
+            stroke="var(--accent-cyan)"
+            strokeWidth="2.8"
+            strokeDasharray="9 5"
+            className="animate-arrow-flow"
+            markerEnd="url(#c1-right)"
+          />
+        </svg>
+
+        <div className="flex items-center justify-between text-[11px] font-mono">
+          <span className="text-[var(--text-muted)]">← Discard all &lt; 25</span>
+          <span className="text-[var(--accent-cyan)] font-semibold">
+            Search right half (&gt; 25) →
+          </span>
         </div>
       </div>
     );
@@ -86,29 +208,71 @@ function ConceptVisualDiagram({ topicId }: { topicId: ConceptTopicId }) {
   if (topicId === "bounds-and-mid") {
     const slots = [10, 19, 28, 35, 44, 62];
     return (
-      <div className="studio-dot-grid rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)]/85 p-4 space-y-3 animate-scale-pop">
+      <div className="studio-dot-grid rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)]/85 p-4 space-y-2 animate-scale-pop">
+        {/* Converging L + H arrows pointing inward to MID */}
+        <svg viewBox="0 0 600 36" className="w-full h-8 overflow-visible" aria-hidden="true">
+          <defs>
+            <marker id="c2-cyan" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+              <path d="M0,1.5 L8.5,5 L0,8.5 Z" fill="var(--accent-cyan)" />
+            </marker>
+            <marker id="c2-orange" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M0,1.5 L8.5,5 L0,8.5 Z" fill="var(--accent-orange)" />
+            </marker>
+          </defs>
+          <path
+            d="M 52 28 Q 140 4 226 16"
+            fill="none"
+            stroke="var(--accent-cyan)"
+            strokeWidth="2.2"
+            strokeDasharray="7 5"
+            className="animate-arrow-flow"
+            markerEnd="url(#c2-cyan)"
+          />
+          <path
+            d="M 548 28 Q 410 4 274 16"
+            fill="none"
+            stroke="var(--accent-amber)"
+            strokeWidth="2.2"
+            strokeDasharray="7 5"
+            className="animate-arrow-flow"
+            markerEnd="url(#c2-cyan)"
+          />
+          <line
+            x1="250"
+            y1="8"
+            x2="250"
+            y2="31"
+            stroke="var(--accent-orange)"
+            strokeWidth="2.8"
+            markerEnd="url(#c2-orange)"
+          />
+        </svg>
+
         <div className="grid grid-cols-6 gap-1.5 sm:gap-2">
           {slots.map((val, idx) => {
             const isMid = idx === 2;
-            const isBound = idx === 0 || idx === 5;
+            const isLow = idx === 0;
+            const isHigh = idx === 5;
             return (
               <div key={idx} className="flex flex-col items-center gap-1">
                 <span
                   className={`h-4 font-mono text-[10px] font-bold ${
                     isMid
                       ? "text-[var(--accent-orange)] animate-pointer-bounce"
-                      : isBound
+                      : isLow
                       ? "text-[var(--accent-cyan)]"
+                      : isHigh
+                      ? "text-[var(--accent-amber)]"
                       : "text-transparent"
                   }`}
                 >
-                  {idx === 0 ? "L" : idx === 2 ? "M" : idx === 5 ? "H" : "·"}
+                  {isLow ? "L=0" : isMid ? "M=2" : isHigh ? "H=5" : "·"}
                 </span>
                 <div
                   className={`w-full rounded-lg border py-2 text-center font-mono text-xs sm:text-sm font-bold tabular-nums ${
                     isMid
-                      ? "border-[var(--accent-orange)] bg-[var(--accent-orange-soft)] text-[var(--accent-orange)] -translate-y-0.5"
-                      : isBound
+                      ? "border-[var(--accent-orange)] bg-[var(--accent-orange-soft)] text-[var(--accent-orange)] -translate-y-0.5 ring-2 ring-[var(--accent-orange)]/25"
+                      : isLow || isHigh
                       ? "border-[var(--accent-cyan)]/70 bg-[var(--bg-tile)] text-[var(--text-primary)]"
                       : "border-[var(--border-subtle)] bg-[var(--bg-tile)] text-[var(--text-secondary)]"
                   }`}
@@ -122,11 +286,11 @@ function ConceptVisualDiagram({ topicId }: { topicId: ConceptTopicId }) {
             );
           })}
         </div>
-        <div className="flex flex-wrap items-center justify-center gap-2 font-mono text-[11px] text-[var(--text-secondary)]">
+        <div className="flex flex-wrap items-center justify-center gap-2 font-mono text-[11px] text-[var(--text-secondary)] pt-1">
           <span>floor((0 + 5) / 2)</span>
           <span>=</span>
           <span>floor(2.5)</span>
-          <span>=</span>
+          <span className="animate-arrow-nudge-right inline-block text-[var(--accent-orange)]">→</span>
           <span className="font-bold text-[var(--accent-orange)]">index 2</span>
         </div>
       </div>
@@ -136,7 +300,7 @@ function ConceptVisualDiagram({ topicId }: { topicId: ConceptTopicId }) {
   if (topicId === "half-elimination") {
     const slots = [5, 11, 16, 24, 33, 47, 58];
     return (
-      <div className="studio-dot-grid rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)]/85 p-4 space-y-3 animate-scale-pop">
+      <div className="studio-dot-grid rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)]/85 p-4 space-y-2 animate-scale-pop">
         <div className="grid grid-cols-7 gap-1.5">
           {slots.map((val, idx) => {
             const discarded = idx <= 3;
@@ -150,7 +314,7 @@ function ConceptVisualDiagram({ topicId }: { topicId: ConceptTopicId }) {
                       : newLow
                       ? "text-[var(--accent-cyan)] animate-pointer-bounce"
                       : idx === 6
-                      ? "text-[var(--accent-cyan)]"
+                      ? "text-[var(--accent-amber)]"
                       : "text-transparent"
                   }`}
                 >
@@ -159,9 +323,9 @@ function ConceptVisualDiagram({ topicId }: { topicId: ConceptTopicId }) {
                 <div
                   className={`w-full rounded-lg border py-2 text-center font-mono text-xs font-bold tabular-nums transition-all ${
                     discarded
-                      ? "border-[var(--border-subtle)] bg-[var(--bg-card-soft)] text-[var(--text-muted)] opacity-35 line-through"
+                      ? "border-[var(--border-subtle)] bg-[var(--bg-card-soft)] text-[var(--text-muted)] opacity-30 line-through"
                       : newLow
-                      ? "border-[var(--accent-cyan)] bg-[var(--accent-cyan-soft)] text-[var(--accent-cyan)]"
+                      ? "border-[var(--accent-cyan)] bg-[var(--accent-cyan-soft)] text-[var(--accent-cyan)] ring-2 ring-[var(--accent-cyan)]/25 -translate-y-0.5"
                       : "border-[var(--accent-cyan)]/50 bg-[var(--bg-tile)] text-[var(--text-primary)]"
                   }`}
                 >
@@ -174,8 +338,39 @@ function ConceptVisualDiagram({ topicId }: { topicId: ConceptTopicId }) {
             );
           })}
         </div>
+
+        {/* Curved jump arrow arching from mid (idx 3) to low = mid + 1 (idx 4) */}
+        <svg viewBox="0 0 700 42" className="w-full h-9 overflow-visible" aria-hidden="true">
+          <defs>
+            <marker id="c3-jump" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+              <path d="M0,1.5 L8.5,5 L0,8.5 Z" fill="var(--accent-cyan)" />
+            </marker>
+          </defs>
+          <line
+            x1="35"
+            y1="14"
+            x2="350"
+            y2="14"
+            stroke="var(--accent-orange)"
+            strokeOpacity="0.45"
+            strokeWidth="3"
+            strokeDasharray="6 6"
+          />
+          <path
+            d="M 350 4 Q 400 40 450 8"
+            fill="none"
+            stroke="var(--accent-cyan)"
+            strokeWidth="3"
+            strokeDasharray="9 5"
+            className="animate-arrow-flow"
+            markerEnd="url(#c3-jump)"
+          />
+        </svg>
+
         <p className="text-center font-mono text-[11px] text-[var(--text-secondary)]">
-          Already checked <span className="text-[var(--accent-orange)]">mid = 3</span> → jump straight to{" "}
+          Already checked <span className="text-[var(--accent-orange)]">mid = 3</span>{" "}
+          <span className="inline-block animate-arrow-nudge-right text-[var(--accent-cyan)]">→</span>{" "}
+          jump straight to{" "}
           <span className="font-bold text-[var(--accent-cyan)]">low = mid + 1 = 4</span>
         </p>
       </div>
@@ -184,8 +379,8 @@ function ConceptVisualDiagram({ topicId }: { topicId: ConceptTopicId }) {
 
   if (topicId === "termination") {
     return (
-      <div className="studio-dot-grid rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)]/85 p-4 space-y-3 animate-scale-pop">
-        <div className="flex items-center justify-center gap-3 sm:gap-5 py-2">
+      <div className="studio-dot-grid rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)]/85 p-4 space-y-2.5 animate-scale-pop">
+        <div className="flex items-center justify-center gap-3 sm:gap-5 py-1">
           <div className="flex flex-col items-center gap-1">
             <span className="font-mono text-[11px] font-bold text-[var(--accent-rose)]">
               high = 2
@@ -196,12 +391,32 @@ function ConceptVisualDiagram({ topicId }: { topicId: ConceptTopicId }) {
             <span className="font-mono text-[10px] text-[var(--text-muted)]">[2]</span>
           </div>
 
-          <div className="flex flex-col items-center gap-1 px-2">
-            <span className="rounded-lg border border-[var(--accent-rose)]/50 bg-[var(--accent-rose-soft)] px-2.5 py-1 font-mono text-xs font-bold text-[var(--accent-rose)]">
-              low &gt; high
-            </span>
-            <span className="font-mono text-[10px] text-[var(--text-muted)]">
-              0 slots left → -1
+          <div className="flex flex-col items-center gap-1 px-1">
+            <svg viewBox="0 0 140 46" className="w-32 h-11 overflow-visible" aria-hidden="true">
+              <defs>
+                <marker id="c4-rose" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M0,1.5 L8.5,5 L0,8.5 Z" fill="var(--accent-rose)" />
+                </marker>
+              </defs>
+              <path
+                d="M 118 14 L 22 14"
+                stroke="var(--accent-rose)"
+                strokeWidth="2.6"
+                strokeDasharray="7 5"
+                className="animate-arrow-flow"
+                markerEnd="url(#c4-rose)"
+              />
+              <path
+                d="M 22 32 L 118 32"
+                stroke="var(--accent-rose)"
+                strokeWidth="2.6"
+                strokeDasharray="7 5"
+                className="animate-arrow-flow"
+                markerEnd="url(#c4-rose)"
+              />
+            </svg>
+            <span className="font-mono text-[11px] font-bold text-[var(--accent-rose)]">
+              low &gt; high → -1
             </span>
           </div>
 
@@ -216,13 +431,14 @@ function ConceptVisualDiagram({ topicId }: { topicId: ConceptTopicId }) {
           </div>
         </div>
         <p className="text-center font-mono text-[11px] text-[var(--text-muted)]">
-          Pointers crossed → search space is empty → target absent
+          Crossing arrows prove 0 slots remain — stop and return -1
         </p>
       </div>
     );
   }
 
-  // efficiency: O(log n) vs O(n) visual comparison
+  // efficiency: O(log n) vs O(n) visual comparison with animated halving arrow chain
+  const hops = [1000, 500, 250, 125, 62, 31, 15, 7, 3, 1];
   return (
     <div className="studio-dot-grid rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)]/85 p-4 space-y-3 animate-scale-pop">
       <div className="space-y-2.5">
@@ -232,7 +448,7 @@ function ConceptVisualDiagram({ topicId }: { topicId: ConceptTopicId }) {
               Binary Search · O(log n)
             </span>
             <span className="font-bold text-[var(--accent-cyan)] tabular-nums">
-              10 checks for 1,000 items
+              10 halving hops
             </span>
           </div>
           <div className="h-3 w-full rounded-full bg-[var(--bg-card-soft)] overflow-hidden">
@@ -242,9 +458,7 @@ function ConceptVisualDiagram({ topicId }: { topicId: ConceptTopicId }) {
 
         <div className="space-y-1">
           <div className="flex items-center justify-between text-[11px] font-mono">
-            <span className="text-[var(--text-muted)]">
-              Linear Scan · O(n)
-            </span>
+            <span className="text-[var(--text-muted)]">Linear Scan · O(n)</span>
             <span className="text-[var(--text-muted)] tabular-nums">
               Up to 1,000 checks
             </span>
@@ -255,9 +469,32 @@ function ConceptVisualDiagram({ topicId }: { topicId: ConceptTopicId }) {
         </div>
       </div>
 
-      <p className="text-center font-mono text-[11px] text-[var(--text-muted)]">
-        1000 → 500 → 250 → 125 → 62 → 31 → 15 → 7 → 3 → 1
-      </p>
+      <div className="flex flex-wrap items-center justify-center gap-1 font-mono text-[11px] tabular-nums">
+        {hops.map((count, i) => (
+          <React.Fragment key={count}>
+            <span
+              className={
+                i === hops.length - 1
+                  ? "font-bold text-[var(--accent-emerald)]"
+                  : i === 0
+                  ? "font-semibold text-[var(--text-primary)]"
+                  : "text-[var(--text-secondary)]"
+              }
+            >
+              {count}
+            </span>
+            {i < hops.length - 1 && (
+              <span
+                aria-hidden="true"
+                className="text-[var(--accent-orange)] animate-arrow-nudge-right inline-block"
+                style={{ animationDelay: `${i * 90}ms` }}
+              >
+                →
+              </span>
+            )}
+          </React.Fragment>
+        ))}
+      </div>
     </div>
   );
 }
@@ -295,6 +532,15 @@ export function HeroIntro({
   const [stepAiError, setStepAiError] = useState<string | null>(null);
   const conceptReqRef = useRef(0);
   const stepReqRef = useRef(0);
+  const voice = useSoftVoice(true);
+  const {
+    voiceEnabled,
+    isSpeaking,
+    isLoadingVoice,
+    toggleVoice,
+    speak,
+    stop: stopVoice,
+  } = voice;
 
   const activeTopicIndex = CONCEPT_TOPICS.findIndex(
     (t) => t.id === activeTopicId
@@ -319,20 +565,63 @@ export function HeroIntro({
   const currentStep = exampleSteps[safeStepIndex];
   const isAtEnd = safeStepIndex >= exampleSteps.length - 1;
 
+  // Synchronized Auto-Play: when Soft Voice is on, narrate each arrow step fully before advancing
   useEffect(() => {
     if (stage !== "examples" || !isPlaying) return;
-    if (safeStepIndex >= exampleSteps.length - 1) {
-      setIsPlaying(false);
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      setStepIndex((prev) => Math.min(prev + 1, exampleSteps.length - 1));
-    }, 1450);
 
-    return () => window.clearTimeout(timer);
-  }, [stage, isPlaying, safeStepIndex, exampleSteps.length]);
+    let cancelled = false;
+    let advanceTimer: number | null = null;
+
+    const scheduleAdvance = () => {
+      if (cancelled) return;
+      if (safeStepIndex >= exampleSteps.length - 1) {
+        advanceTimer = window.setTimeout(() => {
+          if (!cancelled) setIsPlaying(false);
+        }, 350);
+        return;
+      }
+      advanceTimer = window.setTimeout(() => {
+        if (!cancelled) {
+          setStepIndex((prev) => Math.min(prev + 1, exampleSteps.length - 1));
+        }
+      }, 650);
+    };
+
+    if (voiceEnabled) {
+      speak(buildExampleStepSpeech(currentStep, activeScenario.target), {
+        onEnd: scheduleAdvance,
+      });
+    } else {
+      if (safeStepIndex >= exampleSteps.length - 1) {
+        setIsPlaying(false);
+        return;
+      }
+      advanceTimer = window.setTimeout(() => {
+        if (!cancelled) {
+          setStepIndex((prev) => Math.min(prev + 1, exampleSteps.length - 1));
+        }
+      }, 1550);
+    }
+
+    return () => {
+      cancelled = true;
+      if (advanceTimer !== null) window.clearTimeout(advanceTimer);
+      stopVoice();
+    };
+  }, [
+    stage,
+    isPlaying,
+    safeStepIndex,
+    exampleSteps.length,
+    currentStep,
+    activeScenario.target,
+    voiceEnabled,
+    speak,
+    stopVoice,
+  ]);
 
   const selectTopic = (id: ConceptTopicId) => {
+    stopVoice();
     setActiveTopicId(id);
     setAiLessonError(null);
     setVisitedTopics((prev) => (prev.includes(id) ? prev : [...prev, id]));
@@ -407,6 +696,9 @@ export function HeroIntro({
         throw new Error(payload.error || "Could not narrate this step.");
       }
       setStepAiCache((prev) => ({ ...prev, [cacheKey]: payload }));
+      if (voiceEnabled) {
+        speak(`${payload.headline}. ${payload.explanation}`);
+      }
     } catch (err) {
       if (reqId !== stepReqRef.current) return;
       setStepAiError(
@@ -420,6 +712,7 @@ export function HeroIntro({
   };
 
   const handleSelectScenario = (nextId: string) => {
+    stopVoice();
     setScenarioId(nextId);
     setStepIndex(0);
     setIsPlaying(false);
@@ -429,12 +722,17 @@ export function HeroIntro({
   const handleStepForward = () => {
     setIsPlaying(false);
     setStepAiError(null);
-    setStepIndex((prev) => Math.min(prev + 1, exampleSteps.length - 1));
+    const nextIdx = Math.min(safeStepIndex + 1, exampleSteps.length - 1);
+    setStepIndex(nextIdx);
+    if (voiceEnabled) {
+      speak(buildExampleStepSpeech(exampleSteps[nextIdx], activeScenario.target));
+    }
   };
 
   const handleTogglePlay = () => {
     if (isPlaying) {
       setIsPlaying(false);
+      stopVoice();
       return;
     }
     if (isAtEnd) {
@@ -445,8 +743,31 @@ export function HeroIntro({
 
   const handleResetDemo = () => {
     setIsPlaying(false);
+    stopVoice();
     setStepAiError(null);
     setStepIndex(0);
+  };
+
+  const handleListenConcept = () => {
+    if (isSpeaking) {
+      stopVoice();
+      return;
+    }
+    const aiText = currentConceptAi
+      ? `${currentConceptAi.headline}. ${currentConceptAi.explanation} ${currentConceptAi.keyTakeaway}`
+      : `${activeTopic.title}. ${activeTopic.simpleSummary} Core rule: ${activeTopic.formulaOrInvariant}. Watch out: ${activeTopic.watchOut}`;
+    speak(aiText, { force: true });
+  };
+
+  const handleListenExampleStep = () => {
+    if (isSpeaking) {
+      stopVoice();
+      return;
+    }
+    const text = currentStepAi
+      ? `${currentStepAi.headline}. ${currentStepAi.explanation}`
+      : buildExampleStepSpeech(currentStep, activeScenario.target);
+    speak(text, { force: true });
   };
 
   const currentConceptAi = aiLessonCache[`${activeTopic.id}:${activeStyle}`];
@@ -479,6 +800,7 @@ export function HeroIntro({
               role="tab"
               aria-selected={stage === "concepts"}
               onClick={() => {
+                stopVoice();
                 setStage("concepts");
                 setIsPlaying(false);
               }}
@@ -495,7 +817,10 @@ export function HeroIntro({
               type="button"
               role="tab"
               aria-selected={stage === "examples"}
-              onClick={() => setStage("examples")}
+              onClick={() => {
+                stopVoice();
+                setStage("examples");
+              }}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                 stage === "examples"
                   ? "bg-[var(--bg-card)] text-[var(--accent-orange)] shadow-xs"
@@ -509,7 +834,32 @@ export function HeroIntro({
 
           <button
             type="button"
-            onClick={onHideIntro}
+            onClick={toggleVoice}
+            aria-pressed={voiceEnabled}
+            aria-label={voiceEnabled ? "Mute soft voice narration" : "Enable soft voice narration"}
+            title={voiceEnabled ? "Soft Voice On (click to mute)" : "Soft Voice Off (click to enable)"}
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+              voiceEnabled
+                ? "border-[var(--accent-cyan)]/55 bg-[var(--accent-cyan-soft)] text-[var(--accent-cyan)]"
+                : "border-[var(--border-subtle)] bg-[var(--bg-card-soft)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+            }`}
+          >
+            {isSpeaking ? (
+              <SoftVoiceWave />
+            ) : voiceEnabled ? (
+              <Volume2 className="h-3.5 w-3.5" />
+            ) : (
+              <VolumeX className="h-3.5 w-3.5" />
+            )}
+            <span>{voiceEnabled ? "Soft Voice" : "Muted"}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              stopVoice();
+              onHideIntro();
+            }}
             aria-label="Hide guide"
             title="Hide guide"
             className="inline-flex items-center justify-center rounded-lg border border-[var(--border-subtle)] p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-card-soft)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
@@ -597,11 +947,31 @@ export function HeroIntro({
             {/* Visual Interactive Diagram */}
             <ConceptVisualDiagram topicId={activeTopic.id} />
 
-            {/* Concise Explanation + Rule */}
+            {/* Concise Explanation + Rule + Soft Voice Listen */}
             <div className="space-y-2.5 px-0.5">
-              <h2 className="font-display text-base sm:text-lg font-bold text-[var(--text-primary)]">
-                {activeTopic.title}
-              </h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-display text-base sm:text-lg font-bold text-[var(--text-primary)]">
+                  {activeTopic.title}
+                </h2>
+                <button
+                  type="button"
+                  onClick={handleListenConcept}
+                  disabled={isLoadingVoice}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-card)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-primary)] hover:border-[var(--accent-cyan)] whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  {isSpeaking ? (
+                    <>
+                      <Square className="h-3 w-3 text-[var(--accent-orange)] fill-current" />
+                      <span>Stop Voice</span>
+                    </>
+                  ) : (
+                    <>
+                      <Volume2 className="h-3.5 w-3.5 text-[var(--accent-cyan)]" />
+                      <span>{isLoadingVoice ? "Preparing..." : "Listen"}</span>
+                    </>
+                  )}
+                </button>
+              </div>
               <p className="text-xs sm:text-sm leading-relaxed text-[var(--text-secondary)]">
                 {activeTopic.simpleSummary}
               </p>
@@ -796,76 +1166,19 @@ export function HeroIntro({
                 </span>
               </div>
 
-              <div
-                role="region"
-                aria-label="Example sorted array pointers"
-                className={`grid gap-1.5 sm:gap-2 py-1 ${
-                  activeScenario.array.length === 6
-                    ? "grid-cols-6"
-                    : "grid-cols-7"
-                }`}
-              >
-                {activeScenario.array.map((value, idx) => {
-                  const inRange =
-                    currentStep.status !== "absent" &&
-                    idx >= currentStep.low &&
-                    idx <= currentStep.high;
-                  const isMid = currentStep.mid === idx;
-                  const isFound = isMid && currentStep.status === "found";
-                  const isLow =
-                    currentStep.status !== "absent" && idx === currentStep.low;
-                  const isHigh =
-                    currentStep.status !== "absent" && idx === currentStep.high;
-
-                  const markers: string[] = [];
-                  if (isLow) markers.push("L");
-                  if (isMid) markers.push("M");
-                  if (isHigh) markers.push("H");
-
-                  let tileClasses =
-                    "border-[var(--border-subtle)] bg-[var(--bg-tile)] text-[var(--text-primary)]";
-                  if (isFound) {
-                    tileClasses =
-                      "border-[var(--accent-emerald)] bg-[var(--accent-emerald-soft)] text-[var(--accent-emerald)] ring-2 ring-[var(--accent-emerald)]/30 -translate-y-1 scale-[1.03]";
-                  } else if (isMid) {
-                    tileClasses =
-                      "border-[var(--accent-orange)] bg-[var(--accent-orange-soft)] text-[var(--accent-orange)] ring-2 ring-[var(--accent-orange)]/25 -translate-y-1 scale-[1.03]";
-                  } else if (!inRange) {
-                    tileClasses =
-                      "border-[var(--border-subtle)]/60 bg-[var(--bg-card)]/30 text-[var(--text-muted)] opacity-30 scale-[0.97]";
-                  } else if (isLow || isHigh) {
-                    tileClasses =
-                      "border-[var(--accent-cyan)]/75 bg-[var(--bg-tile)] text-[var(--text-primary)]";
-                  }
-
-                  return (
-                    <div
-                      key={idx}
-                      className={`flex flex-col items-center justify-between rounded-xl border px-1 py-2.5 transition-all duration-300 ${tileClasses}`}
-                    >
-                      <span className="font-mono text-[10px] text-[var(--text-muted)] tabular-nums">
-                        [{idx}]
-                      </span>
-                      <span className="font-mono text-sm sm:text-base font-bold tabular-nums leading-tight my-0.5">
-                        {value}
-                      </span>
-                      <span
-                        className={`h-3.5 font-mono text-[10px] font-bold tracking-tight ${
-                          isFound
-                            ? "text-[var(--accent-emerald)] animate-pointer-bounce"
-                            : isMid
-                            ? "text-[var(--accent-orange)] animate-pointer-bounce"
-                            : isLow || isHigh
-                            ? "text-[var(--accent-cyan)]"
-                            : "text-transparent"
-                        }`}
-                      >
-                        {markers.length > 0 ? markers.join("·") : "·"}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
+              {/* Arrow-Driven Animated Array Visualizer */}
+              <BinarySearchArrowStage
+                array={activeScenario.array}
+                target={activeScenario.target}
+                low={currentStep.low}
+                high={currentStep.high}
+                mid={currentStep.mid}
+                direction={getExampleArrowDirection(
+                  currentStep,
+                  activeScenario.target
+                )}
+                ariaLabel="Example sorted array with animated pointer and jump arrows"
+              />
 
               {/* Formula & Concise Step Readout */}
               <div
@@ -886,7 +1199,7 @@ export function HeroIntro({
                 </p>
               </div>
 
-              {/* Playback & AI Narration Controls */}
+              {/* Playback, Soft Voice & AI Narration Controls */}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <button
@@ -925,6 +1238,25 @@ export function HeroIntro({
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     <span>Reset</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleListenExampleStep}
+                    disabled={isLoadingVoice}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--accent-cyan)] hover:border-[var(--accent-cyan)] whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    {isSpeaking ? (
+                      <>
+                        <SoftVoiceWave />
+                        <span>Stop</span>
+                      </>
+                    ) : (
+                      <>
+                        <Volume2 className="h-3.5 w-3.5 text-[var(--accent-cyan)]" />
+                        <span>Listen</span>
+                      </>
+                    )}
                   </button>
                 </div>
 
