@@ -1,11 +1,8 @@
-import { ThinkingLevel, Type } from "@google/genai";
+import { Schema, Type } from "@google/genai";
 import { z } from "zod";
 import { CONCEPT_CARD } from "./concept-card";
-import {
-  getCandidateGeminiModels,
-  getGeminiClient,
-  isGeminiConfigured,
-} from "./gemini-client";
+import { generateStructuredJson, isGeminiConfigured } from "./gemini-client";
+import { sanitizeNoPercentages } from "./guardrails";
 
 export type ConceptTopicId =
   | "sorted-intuition"
@@ -28,7 +25,7 @@ export interface ConceptTopic {
 }
 
 export interface LandingExampleScenario {
-  id: string;
+  id: "ex-right-match" | "ex-even-floor" | "ex-absent";
   label: string;
   tag: string;
   array: readonly number[];
@@ -173,7 +170,7 @@ export const LessonRequestSchema = z.discriminatedUnion("kind", [
   }),
   z.object({
     kind: z.literal("example_step"),
-    scenarioId: z.string().trim().min(1).max(40),
+    scenarioId: z.enum(["ex-right-match", "ex-even-floor", "ex-absent"]),
     stepIndex: z.number().int().min(0).max(20),
   }),
 ]);
@@ -192,7 +189,7 @@ export type LessonAiGenerator = (
   request: LessonRequest
 ) => Promise<{ headline: string; explanation: string; keyTakeaway: string }>;
 
-const LESSON_RESPONSE_SCHEMA = {
+const LESSON_RESPONSE_SCHEMA: Schema = {
   type: Type.OBJECT,
   properties: {
     headline: {
@@ -213,10 +210,17 @@ const LESSON_RESPONSE_SCHEMA = {
   required: ["headline", "explanation", "keyTakeaway"],
 };
 
-// Patterns blocking accidental leaks of the official PDF practice problem
-// ([3, 8, 12, 17, 23, 31, 38, 42, 56], target 31, index 5)
+const LessonAiOutputSchema = z.object({
+  headline: z.string().trim().min(1).max(120),
+  explanation: z.string().trim().min(1).max(1600),
+  keyTakeaway: z.string().trim().min(1).max(320),
+});
+
+// Patterns blocking accidental leaks of the official PDF practice problem and coding test cases
 const OFFICIAL_PDF_LEAK_PATTERNS: RegExp[] = [
   /3\s*,\s*8\s*,\s*12\s*,\s*17\s*,\s*23\s*,\s*31/,
+  /2\s*,\s*5\s*,\s*9\s*,\s*14\s*,\s*18\s*,\s*21\s*,\s*27/,
+  /1\s*,\s*4\s*,\s*7\s*,\s*10\s*,\s*13/,
   /\btarget\s*(=|is)?\s*31\b/i,
   /\bfound\s+at\s+(index\s*)?5\b.*\b31\b/i,
   /\barray\s*\[\s*4\s*\]\s*(=|is)\s*23\b/i,
@@ -458,78 +462,22 @@ Explain in simple words with real depth why this exact step happens and what the
   };
 }
 
-function isTransientError(error: unknown): boolean {
-  const msg = error instanceof Error ? error.message : String(error);
-  return /\b(429|500|502|503|504|UNAVAILABLE|DEADLINE_EXCEEDED)\b/i.test(msg);
-}
-
 async function generateLessonWithGemini(
   request: LessonRequest
 ): Promise<{ headline: string; explanation: string; keyTakeaway: string }> {
-  const ai = getGeminiClient();
-  const candidateModels = getCandidateGeminiModels();
   const { systemInstruction, contents } = buildLessonPrompt(request);
+  const { data } = await generateStructuredJson({
+    systemInstruction,
+    contents,
+    responseSchema: LESSON_RESPONSE_SCHEMA,
+    zodSchema: LessonAiOutputSchema,
+  });
 
-  let lastError: unknown = null;
-
-  for (const model of candidateModels) {
-    for (let attempt = 1; attempt <= 2; attempt++) {
-      try {
-        const supportsThinkingLevel = model.startsWith("gemini-4-");
-        const response = await ai.models.generateContent({
-          model,
-          contents,
-          config: {
-            systemInstruction,
-            responseMimeType: "application/json",
-            responseSchema: LESSON_RESPONSE_SCHEMA,
-            ...(supportsThinkingLevel
-              ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
-              : {}),
-          },
-        });
-
-        const rawText = response.text?.trim();
-        if (!rawText) {
-          throw new Error(`Model ${model} returned empty lesson text.`);
-        }
-
-        const parsed = JSON.parse(rawText) as {
-          headline?: unknown;
-          explanation?: unknown;
-          keyTakeaway?: unknown;
-        };
-
-        const headline =
-          typeof parsed.headline === "string" ? parsed.headline.trim() : "";
-        const explanation =
-          typeof parsed.explanation === "string"
-            ? parsed.explanation.trim()
-            : "";
-        const keyTakeaway =
-          typeof parsed.keyTakeaway === "string"
-            ? parsed.keyTakeaway.trim()
-            : "";
-
-        if (!headline || !explanation || !keyTakeaway) {
-          throw new Error("Incomplete lesson JSON returned by Gemini.");
-        }
-
-        return { headline, explanation, keyTakeaway };
-      } catch (error) {
-        lastError = error;
-        if (attempt < 2 && isTransientError(error)) {
-          await new Promise((resolve) => setTimeout(resolve, 350 * attempt));
-          continue;
-        }
-        break;
-      }
-    }
-  }
-
-  throw lastError instanceof Error
-    ? lastError
-    : new Error("Gemini lesson generation failed.");
+  return {
+    headline: sanitizeNoPercentages(data.headline),
+    explanation: sanitizeNoPercentages(data.explanation),
+    keyTakeaway: sanitizeNoPercentages(data.keyTakeaway),
+  };
 }
 
 export async function generateConceptLesson(
@@ -546,7 +494,9 @@ export async function generateConceptLesson(
       const combined = `${result.headline} ${result.explanation} ${result.keyTakeaway}`;
       if (!leaksOfficialPdfProblem(combined)) {
         return {
-          ...result,
+          headline: sanitizeNoPercentages(result.headline),
+          explanation: sanitizeNoPercentages(result.explanation),
+          keyTakeaway: sanitizeNoPercentages(result.keyTakeaway),
           mode: "gemini",
         };
       }

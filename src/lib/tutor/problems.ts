@@ -269,10 +269,15 @@ export function getProblemById(problemId?: string): BinarySearchProblem {
   );
 }
 
+const SOLUTION_CACHE = new Map<string, ComputedProblemSolution>();
+
 export function computeBinarySearchSolution(
   problemId?: string
 ): ComputedProblemSolution {
   const problem = getProblemById(problemId);
+  const cached = SOLUTION_CACHE.get(problem.id);
+  if (cached) return cached;
+
   const arr = problem.array;
   const target = problem.target;
 
@@ -374,7 +379,7 @@ export function computeBinarySearchSolution(
     }
   }
 
-  return {
+  const computed: ComputedProblemSolution = {
     problem,
     trace,
     finalIndex,
@@ -383,4 +388,6 @@ export function computeBinarySearchSolution(
     midSequence,
     referenceSummary: lines.join("\n"),
   };
+  SOLUTION_CACHE.set(problem.id, computed);
+  return computed;
 }

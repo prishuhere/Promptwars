@@ -4,6 +4,7 @@ import {
   NEUTRAL_CLARIFYING_QUESTION,
 } from "./guardrails";
 import { computeBinarySearchSolution } from "./problems";
+import { escapeRegExp } from "./text-utils";
 import {
   AiDiagnosticOutput,
   CheckpointKey,
@@ -41,10 +42,6 @@ const NUMBER_WORDS: Record<number, string> = {
   4: "four",
   5: "five",
 };
-
-function escapeRegExp(val: string): string {
-  return val.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
 
 function isLikelyOffTopic(text: string, problemNumbers: number[]): boolean {
   const lower = text.toLowerCase();

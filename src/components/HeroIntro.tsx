@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   ArrowDown,
@@ -293,6 +293,8 @@ export function HeroIntro({
   >({});
   const [stepAiLoading, setStepAiLoading] = useState<boolean>(false);
   const [stepAiError, setStepAiError] = useState<string | null>(null);
+  const conceptReqRef = useRef(0);
+  const stepReqRef = useRef(0);
 
   const activeTopicIndex = CONCEPT_TOPICS.findIndex(
     (t) => t.id === activeTopicId
@@ -345,6 +347,7 @@ export function HeroIntro({
     const cacheKey = `${topicId}:${style}`;
     if (aiLessonCache[cacheKey]) return;
 
+    const reqId = ++conceptReqRef.current;
     setAiLessonLoading(true);
     try {
       const response = await fetch("/api/lesson", {
@@ -359,16 +362,20 @@ export function HeroIntro({
       const payload = (await response.json()) as LessonResponse & {
         error?: string;
       };
+      if (reqId !== conceptReqRef.current) return;
       if (!response.ok) {
         throw new Error(payload.error || "Could not load AI explanation.");
       }
       setAiLessonCache((prev) => ({ ...prev, [cacheKey]: payload }));
     } catch (err) {
+      if (reqId !== conceptReqRef.current) return;
       setAiLessonError(
         err instanceof Error ? err.message : "Failed to load AI explanation."
       );
     } finally {
-      setAiLessonLoading(false);
+      if (reqId === conceptReqRef.current) {
+        setAiLessonLoading(false);
+      }
     }
   };
 
@@ -380,6 +387,7 @@ export function HeroIntro({
     const cacheKey = `${targetScenarioId}:${targetStepIndex}`;
     if (stepAiCache[cacheKey]) return;
 
+    const reqId = ++stepReqRef.current;
     setStepAiLoading(true);
     try {
       const response = await fetch("/api/lesson", {
@@ -394,16 +402,20 @@ export function HeroIntro({
       const payload = (await response.json()) as LessonResponse & {
         error?: string;
       };
+      if (reqId !== stepReqRef.current) return;
       if (!response.ok) {
         throw new Error(payload.error || "Could not narrate this step.");
       }
       setStepAiCache((prev) => ({ ...prev, [cacheKey]: payload }));
     } catch (err) {
+      if (reqId !== stepReqRef.current) return;
       setStepAiError(
         err instanceof Error ? err.message : "Failed to load step narration."
       );
     } finally {
-      setStepAiLoading(false);
+      if (reqId === stepReqRef.current) {
+        setStepAiLoading(false);
+      }
     }
   };
 

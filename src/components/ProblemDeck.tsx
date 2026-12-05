@@ -45,22 +45,20 @@ export function ProblemDeck({
     setIsReplaying(false);
   }, [problemId, isComplete]);
 
-  // Interactive auto-step playback after completion
+  // Interactive auto-step playback after completion (StrictMode-pure)
   useEffect(() => {
     if (!isReplaying || !isComplete || trace.length <= 1) return;
+    if (activeStepIdx >= trace.length - 1) {
+      setIsReplaying(false);
+      return;
+    }
 
-    const timer = window.setInterval(() => {
-      setActiveStepIdx((prev) => {
-        if (prev + 1 >= trace.length) {
-          setIsReplaying(false);
-          return prev;
-        }
-        return prev + 1;
-      });
+    const timer = window.setTimeout(() => {
+      setActiveStepIdx((prev) => Math.min(prev + 1, trace.length - 1));
     }, 1250);
 
-    return () => window.clearInterval(timer);
-  }, [isReplaying, isComplete, trace.length]);
+    return () => window.clearTimeout(timer);
+  }, [isReplaying, isComplete, activeStepIdx, trace.length]);
 
   const activeStep =
     isComplete && trace.length > 0 ? trace[activeStepIdx] ?? trace[0] : null;

@@ -71,6 +71,28 @@ export function useTutorSession(options?: {
 
   // Hydrate solved problems & recent runs safely
   useEffect(() => {
+    const validLabels = new Set<UnderstandingLabel>([
+      "Demonstrated Understanding",
+      "Developing",
+      "Getting Started",
+    ]);
+
+    const isValidRecord = (item: unknown): item is SessionRunRecord => {
+      if (!item || typeof item !== "object") return false;
+      const r = item as Record<string, unknown>;
+      return (
+        typeof r.runId === "string" &&
+        typeof r.problemId === "string" &&
+        typeof r.problemNumber === "number" &&
+        typeof r.problemTitle === "string" &&
+        typeof r.completedAt === "string" &&
+        typeof r.turns === "number" &&
+        typeof r.hints === "number" &&
+        typeof r.label === "string" &&
+        validLabels.has(r.label as UnderstandingLabel)
+      );
+    };
+
     try {
       const savedSolved = window.localStorage.getItem(SOLVED_STORAGE_KEY);
       if (savedSolved) {
@@ -85,7 +107,7 @@ export function useTutorSession(options?: {
       if (savedHistory) {
         const parsed = JSON.parse(savedHistory);
         if (Array.isArray(parsed)) {
-          setSessionHistory(parsed.slice(0, 30));
+          setSessionHistory(parsed.filter(isValidRecord).slice(0, 30));
         }
       }
     } catch {

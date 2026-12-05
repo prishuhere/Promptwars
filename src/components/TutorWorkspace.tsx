@@ -61,6 +61,7 @@ export function TutorWorkspace() {
 
   const practiceAnchorRef = useRef<HTMLDivElement | null>(null);
   const composerSectionRef = useRef<HTMLElement | null>(null);
+  const focusTimerRef = useRef<number | null>(null);
 
   // Composer State
   const [composerMode, setComposerMode] = useState<"guided" | "text">("guided");
@@ -113,17 +114,29 @@ export function TutorWorkspace() {
     safeSetStorage("rotom-hero-collapsed", hidden ? "true" : "false");
   }, []);
 
+  useEffect(() => {
+    return () => {
+      if (focusTimerRef.current !== null) {
+        window.clearTimeout(focusTimerRef.current);
+      }
+    };
+  }, []);
+
   const handleStartPractice = useCallback(() => {
     practiceAnchorRef.current?.scrollIntoView({
       behavior: "smooth",
       block: "start",
     });
-    window.setTimeout(() => {
+    if (focusTimerRef.current !== null) {
+      window.clearTimeout(focusTimerRef.current);
+    }
+    focusTimerRef.current = window.setTimeout(() => {
       const firstInput =
         composerSectionRef.current?.querySelector<HTMLElement>(
           "input:not([disabled]), textarea:not([disabled])"
         );
       firstInput?.focus({ preventScroll: true });
+      focusTimerRef.current = null;
     }, 380);
   }, []);
 
@@ -584,6 +597,7 @@ export function TutorWorkspace() {
                     <textarea
                       id="learner-attempt"
                       rows={4}
+                      maxLength={4000}
                       value={inputText}
                       onChange={(e) => setInputText(e.target.value)}
                       onKeyDown={(e) => {
@@ -596,9 +610,14 @@ export function TutorWorkspace() {
                       placeholder="Write your Binary Search trace (initial low/high, each mid & array[mid], low/high updates, final index, and middle elements inspected)..."
                       className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] px-4 py-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-cyan)] focus:outline-none transition-colors"
                     />
-                    <p className="mt-1.5 text-[11px] text-[var(--text-muted)]">
-                      Press Ctrl + Enter (or Cmd + Enter) to submit.
-                    </p>
+                    <div className="mt-1.5 flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+                      <span>Press Ctrl + Enter (or Cmd + Enter) to submit.</span>
+                      {inputText.length > 3200 && (
+                        <span className="font-mono tabular-nums">
+                          {inputText.length}/4000
+                        </span>
+                      )}
+                    </div>
                   </div>
                 )}
 

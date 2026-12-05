@@ -425,6 +425,8 @@ export function RotomCompanion({
   const mascotButtonRef = useRef<HTMLButtonElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const feedEndRef = useRef<HTMLDivElement | null>(null);
+  const sparkTimerRef = useRef<number | null>(null);
+  const chatSeqRef = useRef(0);
 
   // Subtle cursor-aware eye tracking (disabled under prefers-reduced-motion)
   useEffect(() => {
@@ -488,9 +490,23 @@ export function RotomCompanion({
     feedEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages, isSending, isOpen]);
 
+  useEffect(() => {
+    return () => {
+      if (sparkTimerRef.current !== null) {
+        window.clearTimeout(sparkTimerRef.current);
+      }
+    };
+  }, []);
+
   const triggerSpark = useCallback(() => {
+    if (sparkTimerRef.current !== null) {
+      window.clearTimeout(sparkTimerRef.current);
+    }
     setSparkActive(true);
-    window.setTimeout(() => setSparkActive(false), 320);
+    sparkTimerRef.current = window.setTimeout(() => {
+      setSparkActive(false);
+      sparkTimerRef.current = null;
+    }, 320);
   }, []);
 
   const togglePopover = () => {
@@ -502,6 +518,7 @@ export function RotomCompanion({
     const cleaned = rawQuestion.trim();
     if (!cleaned || isSending) return;
 
+    const seq = ++chatSeqRef.current;
     setErrorMsg(null);
     setLastFailedQuestion(null);
     setDraft("");
@@ -537,6 +554,8 @@ export function RotomCompanion({
         error?: string;
       };
 
+      if (seq !== chatSeqRef.current) return;
+
       if (!response.ok) {
         throw new Error(
           payload.error || "Could not reach Rotom right now. Please try again."
@@ -552,12 +571,15 @@ export function RotomCompanion({
       };
       setMessages((prev) => [...prev.slice(-11), assistantMsg]);
     } catch (err) {
+      if (seq !== chatSeqRef.current) return;
       setErrorMsg(
         err instanceof Error ? err.message : "Failed to get a response."
       );
       setLastFailedQuestion(cleaned);
     } finally {
-      setIsSending(false);
+      if (seq === chatSeqRef.current) {
+        setIsSending(false);
+      }
     }
   };
 
@@ -614,6 +636,8 @@ export function RotomCompanion({
                 <button
                   type="button"
                   onClick={() => {
+                    chatSeqRef.current += 1;
+                    setIsSending(false);
                     setMessages([]);
                     setErrorMsg(null);
                     setLastFailedQuestion(null);

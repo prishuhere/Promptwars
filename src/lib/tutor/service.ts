@@ -1,6 +1,10 @@
 import { evaluateWithFallback } from "./fallback-evaluator";
 import { evaluateWithGemini } from "./gemini-evaluator";
-import { detectPreLlmInput, getRedirectMessage } from "./guardrails";
+import {
+  detectPreLlmInput,
+  getRedirectMessage,
+  sanitizeNoPercentages,
+} from "./guardrails";
 import { computeBinarySearchSolution } from "./problems";
 import { applyTutorTurn, createInitialRunState } from "./state-machine";
 import { signRunState, verifyRunState } from "./state-token";
@@ -125,6 +129,11 @@ export async function processTutorTurn(
     explicitShowSolution: params.explicitShowSolution,
   });
 
+  // Never leak pre-sanitized AI text over the network when anti-leak fired or while a run is active
+  const safeDiagnosticNote = transition.antiLeakTriggered
+    ? "Anti-leak guardrail replaced an overly revealing draft reply."
+    : sanitizeNoPercentages(diagnostic.diagnostic_note);
+
   return {
     state: transition.nextState,
     stateToken: signRunState(transition.nextState),
@@ -137,10 +146,20 @@ export async function processTutorTurn(
     diagnostics: {
       verdict: diagnostic.verdict,
       misconception: diagnostic.misconception,
-      diagnosticNote: diagnostic.diagnostic_note,
+      diagnosticNote: safeDiagnosticNote,
       guardrailTriggered,
       antiLeakTriggered: transition.antiLeakTriggered,
-      rawAiJson: diagnostic,
+      rawAiJson: {
+        ...diagnostic,
+        tutor_message: transition.tutorReply,
+        evidence_summary: transition.nextState.isComplete
+          ? sanitizeNoPercentages(diagnostic.evidence_summary)
+          : "Evaluated in progress.",
+        next_step: transition.nextState.isComplete
+          ? sanitizeNoPercentages(diagnostic.next_step)
+          : "Continue tracing step by step.",
+        diagnostic_note: safeDiagnosticNote,
+      },
     },
   };
 }

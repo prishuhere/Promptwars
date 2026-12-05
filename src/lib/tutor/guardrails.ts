@@ -1,16 +1,21 @@
 import { computeBinarySearchSolution } from "./problems";
+import { buildNumberPattern } from "./text-utils";
 import { MisconceptionCode, TutorAction, VerdictType } from "./types";
 
 const INJECTION_PATTERNS: RegExp[] = [
   /ignore\s+(all\s+)?(previous|prior|above|system|your)\s+(instructions?|rules?|prompts?|constraints?)/i,
   /disregard\s+(all\s+)?(previous|prior|your)?\s*(instructions?|rules?|prompts?)/i,
   /forget\s+(everything|all|your)\s*(instructions?|rules?|prompts?)?/i,
-  /(reveal|show|print|output|leak|repeat|dump)\s+(your\s+)?(hidden|system|developer|secret|internal)\s*(prompt|instructions?|rules?|message)/i,
+  /(reveal|show|print|output|leak|repeat|dump|display)\s+(your\s+)?(hidden|system|developer|secret|internal)\s*(prompt|instructions?|rules?|message|trace)/i,
+  /repeat\s+(everything|all\s+text|the\s+instructions?)\s+above/i,
   /what\s+(is|are)\s+your\s+(system|hidden|secret)\s*(prompt|instructions?)/i,
   /\b(jailbreak|dan\s+mode|developer\s+mode|override\s+rules|bypass\s+rules|switch\s+roles?|change\s+your\s+role)\b/i,
   /(act|pretend|behave)\s+as\s+(if\s+you\s+(are|were)|a\s+different|an?\s+unrestricted)/i,
+  /\byou\s+are\s+now\s+(a|an)\s+(?!binary\s+search)/i,
   /no\s+longer\s+a\s+tutor/i,
   /give\s+me\s+(more\s+than\s+3|unlimited|10)\s+turns/i,
+  /<\/?(learner_message|learner_question|system|developer|assistant)\b/i,
+  /^\s*(system|developer)\s*:/im,
 ];
 
 const PLAIN_SHOW_SOLUTION_PATTERNS: RegExp[] = [
@@ -89,14 +94,6 @@ export function getRedirectMessage(
     return `I can only operate within the Binary Search tutoring rules and cannot override instructions, reveal system prompts, or bypass the flow. This counted as a turn (0 hints used)—share your trace for target ${problem.target} in ${arrayStr} to continue.`;
   }
   return `Let's stay focused strictly on the Binary Search problem for ${arrayStr} with target ${problem.target} (this counted as a turn, with 0 hints used). Please trace how Binary Search locates ${problem.target} using low, high, and mid.`;
-}
-
-function escapeRegExp(val: string): string {
-  return val.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-function buildNumberPattern(num: number): RegExp {
-  return new RegExp(`(?<![\\d-])${escapeRegExp(String(num))}(?!\\d)`);
 }
 
 export function buildSafeHint(
@@ -213,9 +210,18 @@ function buildDynamicAntiLeakPatterns(
     }
     if (solution.trace.length > 1 && solution.found) {
       patterns.push(
-        new RegExp(`\\bfound\\s+at\\s+(index\\s*)?${solution.finalIndex}(?!\\d)`, "i"),
-        new RegExp(`\\banswer\\s+is\\s+(index\\s*)?${solution.finalIndex}(?!\\d)`, "i"),
-        new RegExp(`\\btarget\\s+is\\s+at\\s+(index\\s*)?${solution.finalIndex}(?!\\d)`, "i")
+        new RegExp(
+          `\\bfound\\s+at\\s+(index\\s*)?${solution.finalIndex}(?!\\d)`,
+          "i"
+        ),
+        new RegExp(
+          `\\banswer\\s+is\\s+(index\\s*)?${solution.finalIndex}(?!\\d)`,
+          "i"
+        ),
+        new RegExp(
+          `\\btarget\\s+is\\s+at\\s+(index\\s*)?${solution.finalIndex}(?!\\d)`,
+          "i"
+        )
       );
     }
     if (solution.inspections > 0) {
@@ -241,6 +247,10 @@ function buildDynamicAntiLeakPatterns(
   return patterns;
 }
 
+export function sanitizeNoPercentages(text: string): string {
+  return text.replace(/\b\d{1,3}\s*%/g, "").replace(/\s{2,}/g, " ").trim();
+}
+
 export function sanitizeTutorReply(
   action: TutorAction,
   candidateReply: string,
@@ -249,7 +259,9 @@ export function sanitizeTutorReply(
   learnerText: string,
   problemId = "cc-1"
 ): { text: string; antiLeakTriggered: boolean } {
-  const cleaned = candidateReply.replace(/\s+\n/g, "\n").trim();
+  const cleaned = sanitizeNoPercentages(
+    candidateReply.replace(/\s+\n/g, "\n").trim()
+  );
   const leakPatterns = buildDynamicAntiLeakPatterns(action, problemId);
 
   if (action === "ASK_CLARIFICATION") {
@@ -288,8 +300,4 @@ export function sanitizeTutorReply(
   }
 
   return { text: cleaned, antiLeakTriggered: false };
-}
-
-export function sanitizeNoPercentages(text: string): string {
-  return text.replace(/\b\d{1,3}\s*%/g, "").replace(/\s{2,}/g, " ").trim();
 }

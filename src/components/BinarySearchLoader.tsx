@@ -8,8 +8,9 @@ interface BinarySearchLoaderProps {
   variant?: "card" | "compact";
 }
 
-const ARR = [3, 8, 12, 17, 23, 31, 38, 42, 56] as const;
-// Live binary search for 31: each frame is one real iteration, then "found", then reset.
+export const LOADER_PREVIEW_ARRAY = [4, 9, 15, 22, 28, 35, 41, 49, 63] as const;
+const ARR = LOADER_PREVIEW_ARRAY;
+// Illustrative live binary search for 35 (distinct from the official practice problem):
 const FRAMES = [
   { lo: 0, hi: 8, mid: 4, found: false, jp: "探索中" },
   { lo: 5, hi: 8, mid: 6, found: false, jp: "半分に絞る" },

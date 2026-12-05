@@ -314,7 +314,8 @@ export function PostRunPanel({
           ) : (
             <div className="divide-y divide-[var(--border-subtle)]">
               {sessionHistory.map((item) => {
-                const itemMeta = LABEL_META[item.label];
+                const itemMeta =
+                  LABEL_META[item.label] ?? LABEL_META["Getting Started"];
                 const ItemIcon = itemMeta.Icon;
                 return (
                   <button
