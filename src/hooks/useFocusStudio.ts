@@ -239,19 +239,22 @@ export function useFocusStudio(options: {
     }
   }, []);
 
+  const onEnterFocusRef = useRef(options.onEnterFocusMode);
+  const onExitFocusRef = useRef(options.onExitFocusMode);
+  onEnterFocusRef.current = options.onEnterFocusMode;
+  onExitFocusRef.current = options.onExitFocusMode;
+
   const toggleFocusMode = useCallback(() => {
-    setFocusModeOn((prev) => {
-      const next = !prev;
-      if (next) {
-        setFocusGuardOn(true);
-        setTimerRunning(true);
-        options.onEnterFocusMode?.();
-      } else {
-        options.onExitFocusMode?.();
-      }
-      return next;
-    });
-  }, [options]);
+    const next = !focusModeOn;
+    setFocusModeOn(next);
+    if (next) {
+      setFocusGuardOn(true);
+      setTimerRunning(true);
+      onEnterFocusRef.current?.();
+    } else {
+      onExitFocusRef.current?.();
+    }
+  }, [focusModeOn]);
 
   const changeTimerKind = useCallback(
     (kind: FocusTimerKind) => {

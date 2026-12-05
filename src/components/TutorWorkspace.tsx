@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   ChevronDown,
@@ -16,12 +16,14 @@ import {
   RefreshCw,
   RotateCcw,
   Send,
+  Sparkles,
 } from "lucide-react";
 import { formatFocusClock, useFocusStudio } from "@/hooks/useFocusStudio";
 import { useTutorSession } from "@/hooks/useTutorSession";
 import { DEMO_PRESETS } from "@/lib/tutor/concept-card";
 import { getProblemById } from "@/lib/tutor/problems";
 import { ConversationFeed } from "./ConversationFeed";
+import { HeroIntro } from "./HeroIntro";
 import { PostRunPanel } from "./PostRunPanel";
 import { ProblemDeck } from "./ProblemDeck";
 import { RotomCompanion, RotomModelVariant } from "./RotomCompanion";
@@ -34,10 +36,31 @@ import {
   TraceBuilder,
 } from "./TraceBuilder";
 
+function safeGetStorage(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function safeSetStorage(key: string, value: string): void {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    // Ignore restricted iframe storage
+  }
+}
+
 export function TutorWorkspace() {
   const [theme, setTheme] = useState<"light" | "dark">("dark");
-  const [sidebarOpen, setSidebarOpen] = useState<boolean>(true);
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(false);
   const [rotomVariant, setRotomVariant] = useState<RotomModelVariant>("plasma");
+  const [heroCollapsed, setHeroCollapsed] = useState<boolean>(false);
+  const [companionOpen, setCompanionOpen] = useState<boolean>(false);
+
+  const practiceAnchorRef = useRef<HTMLDivElement | null>(null);
+  const composerSectionRef = useRef<HTMLElement | null>(null);
 
   // Composer State
   const [composerMode, setComposerMode] = useState<"guided" | "text">("guided");
@@ -47,9 +70,9 @@ export function TutorWorkspace() {
   const [inputText, setInputText] = useState<string>("");
   const [presetsOpen, setPresetsOpen] = useState<boolean>(false);
 
-  // Hydrate theme, companion style, and responsive sidebar default
+  // Hydrate theme, companion style, intro preference, and desktop sidebar default safely
   useEffect(() => {
-    const savedTheme = window.localStorage.getItem("rotom-theme");
+    const savedTheme = safeGetStorage("rotom-theme");
     if (savedTheme === "light" || savedTheme === "dark") {
       setTheme(savedTheme);
       document.documentElement.setAttribute("data-theme", savedTheme);
@@ -57,13 +80,17 @@ export function TutorWorkspace() {
       document.documentElement.setAttribute("data-theme", "dark");
     }
 
-    const savedVariant = window.localStorage.getItem("rotom-variant");
+    const savedVariant = safeGetStorage("rotom-variant");
     if (savedVariant === "plasma" || savedVariant === "dex") {
       setRotomVariant(savedVariant);
     }
 
-    if (window.innerWidth < 1024) {
-      setSidebarOpen(false);
+    if (safeGetStorage("rotom-hero-collapsed") === "true") {
+      setHeroCollapsed(true);
+    }
+
+    if (window.innerWidth >= 1024) {
+      setSidebarOpen(true);
     }
   }, []);
 
@@ -71,14 +98,33 @@ export function TutorWorkspace() {
     setTheme((prev) => {
       const next = prev === "dark" ? "light" : "dark";
       document.documentElement.setAttribute("data-theme", next);
-      window.localStorage.setItem("rotom-theme", next);
+      safeSetStorage("rotom-theme", next);
       return next;
     });
   }, []);
 
   const changeRotomVariant = useCallback((variant: RotomModelVariant) => {
     setRotomVariant(variant);
-    window.localStorage.setItem("rotom-variant", variant);
+    safeSetStorage("rotom-variant", variant);
+  }, []);
+
+  const setHeroHidden = useCallback((hidden: boolean) => {
+    setHeroCollapsed(hidden);
+    safeSetStorage("rotom-hero-collapsed", hidden ? "true" : "false");
+  }, []);
+
+  const handleStartPractice = useCallback(() => {
+    practiceAnchorRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    });
+    window.setTimeout(() => {
+      const firstInput =
+        composerSectionRef.current?.querySelector<HTMLElement>(
+          "input:not([disabled]), textarea:not([disabled])"
+        );
+      firstInput?.focus({ preventScroll: true });
+    }, 380);
   }, []);
 
   const focus = useFocusStudio({
@@ -110,7 +156,7 @@ export function TutorWorkspace() {
   );
 
   const handleSubmit = async (explicitShowSolution = false) => {
-    if (tutor.isLoading || tutor.isBootstrapping || tutor.runState.isComplete) {
+    if (tutor.isLoading || tutor.runState.isComplete) {
       return;
     }
 
@@ -242,8 +288,19 @@ export function TutorWorkspace() {
               </span>
             </div>
 
-            {/* Zone 3: Focus Toggle & Primary New Run Action */}
+            {/* Zone 3: Intro Toggle, Focus Toggle & Primary New Run Action */}
             <div className="flex items-center gap-2 shrink-0">
+              {heroCollapsed && !focus.focusModeOn && (
+                <button
+                  type="button"
+                  onClick={() => setHeroHidden(false)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card-soft)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-[var(--accent-cyan)]" />
+                  <span className="hidden sm:inline">Guide</span>
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={focus.toggleFocusMode}
@@ -263,7 +320,7 @@ export function TutorWorkspace() {
                   focus.dismissFocusNudge();
                   void tutor.startNewRun();
                 }}
-                disabled={tutor.isLoading || tutor.isBootstrapping}
+                disabled={tutor.isLoading}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-card)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--accent-orange)] whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-50"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
@@ -401,16 +458,28 @@ export function TutorWorkspace() {
             </div>
           )}
 
+          {/* Compact Landing Hero & Interactive Mini Visualizer (hidden in Focus Mode) */}
+          {!focus.focusModeOn && !heroCollapsed && (
+            <HeroIntro
+              onStartPractice={handleStartPractice}
+              onOpenCompanion={() => setCompanionOpen(true)}
+              onHideIntro={() => setHeroHidden(true)}
+            />
+          )}
+
           {/* Practice Problem Visualizer & Post-Run Step Replay */}
-          <ProblemDeck
-            problemId={tutor.activeProblemId}
-            isComplete={tutor.runState.isComplete}
-            focusModeOn={focus.focusModeOn}
-            onReturnOfficial={() => void tutor.startNewRun("cc-1")}
-          />
+          <div ref={practiceAnchorRef} className="scroll-mt-20">
+            <ProblemDeck
+              problemId={tutor.activeProblemId}
+              isComplete={tutor.runState.isComplete}
+              focusModeOn={focus.focusModeOn}
+              onReturnOfficial={() => void tutor.startNewRun("cc-1")}
+            />
+          </div>
 
           {/* Interactive Socratic Tutor Panel */}
           <section
+            ref={composerSectionRef}
             aria-label="Socratic tutoring conversation"
             className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5 sm:p-6 shadow-[var(--shadow-card)] flex flex-col gap-5"
           >
@@ -493,7 +562,7 @@ export function TutorWorkspace() {
                     onChange={setGuidedDraft}
                     target={activeProblem.target}
                     arrayLength={activeProblem.array.length}
-                    disabled={tutor.isLoading || tutor.isBootstrapping}
+                    disabled={tutor.isLoading}
                   />
                 ) : (
                   <div>
@@ -511,7 +580,7 @@ export function TutorWorkspace() {
                           void handleSubmit(false);
                         }
                       }}
-                      disabled={tutor.isLoading || tutor.isBootstrapping}
+                      disabled={tutor.isLoading}
                       placeholder="Write your Binary Search trace (initial low/high, each mid & array[mid], low/high updates, final index, and middle elements inspected)..."
                       className="w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-input)] px-4 py-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-cyan)] focus:outline-none transition-colors"
                     />
@@ -527,7 +596,7 @@ export function TutorWorkspace() {
                     <button
                       type="button"
                       onClick={() => void handleSubmit(true)}
-                      disabled={tutor.isLoading || tutor.isBootstrapping}
+                      disabled={tutor.isLoading}
                       className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-card-soft)] px-3.5 py-2 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-amber)] whitespace-nowrap transition-colors cursor-pointer disabled:opacity-50"
                     >
                       <Lightbulb className="h-3.5 w-3.5 text-[var(--accent-amber)]" />
@@ -553,7 +622,7 @@ export function TutorWorkspace() {
 
                   <button
                     type="submit"
-                    disabled={tutor.isLoading || tutor.isBootstrapping}
+                    disabled={tutor.isLoading}
                     className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent-orange)] hover:bg-[var(--accent-orange-hover)] px-5 py-2.5 text-xs sm:text-sm font-semibold text-white whitespace-nowrap transition-colors cursor-pointer disabled:opacity-50"
                   >
                     <Send className="h-3.5 w-3.5" />
@@ -617,7 +686,7 @@ export function TutorWorkspace() {
         </footer>
       </div>
 
-      {/* Bottom-Right Floating Rotom Companion */}
+      {/* Bottom-Right Interactive Rotom Companion */}
       <RotomCompanion
         variant={rotomVariant}
         mood={tutor.mood}
@@ -628,6 +697,10 @@ export function TutorWorkspace() {
         turnCount={tutor.runState.turnCount}
         hintCount={tutor.runState.hintCount}
         maxAllowedHints={maxAllowedHints}
+        activeProblemId={tutor.activeProblemId}
+        isRunActive={!tutor.runState.isComplete}
+        popoverOpen={companionOpen}
+        onPopoverOpenChange={setCompanionOpen}
         onDismissNudge={focus.dismissFocusNudge}
       />
     </div>

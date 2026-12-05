@@ -23,30 +23,32 @@ export interface SessionRunRecord {
 const SOLVED_STORAGE_KEY = "rotom-solved-problems-v1";
 const HISTORY_STORAGE_KEY = "rotom-session-history-v1";
 
-const EMPTY_CLIENT_STATE: RunState = {
-  runId: "initializing",
-  problemId: "cc-1",
-  turnCount: 0,
-  hintCount: 0,
-  clarificationUsed: false,
-  solutionRevealed: false,
-  isComplete: false,
-  understandingLabel: null,
-  summaryExplanation: null,
-  nextStepRecommendation: null,
-  checkpoints: {
-    sorted_prerequisite: "not_tested",
-    initial_bounds: "not_tested",
-    mid_formula: "not_tested",
-    half_elimination: "not_tested",
-    boundary_updates: "not_tested",
-    termination_and_count: "not_tested",
-  },
-  observedGaps: [],
-  lastAction: null,
-  lastMisconception: null,
-  history: [],
-};
+function createEmptyClientState(problemId = "cc-1"): RunState {
+  return {
+    runId: "ready",
+    problemId,
+    turnCount: 0,
+    hintCount: 0,
+    clarificationUsed: false,
+    solutionRevealed: false,
+    isComplete: false,
+    understandingLabel: null,
+    summaryExplanation: null,
+    nextStepRecommendation: null,
+    checkpoints: {
+      sorted_prerequisite: "not_tested",
+      initial_bounds: "not_tested",
+      mid_formula: "not_tested",
+      half_elimination: "not_tested",
+      boundary_updates: "not_tested",
+      termination_and_count: "not_tested",
+    },
+    observedGaps: [],
+    lastAction: null,
+    lastMisconception: null,
+    history: [],
+  };
+}
 
 export function useTutorSession(options?: {
   onProblemReady?: (problemId: string, arrayLength: number) => void;
@@ -54,20 +56,20 @@ export function useTutorSession(options?: {
   const [activeProblemId, setActiveProblemId] = useState<string>("cc-1");
   const [solvedProblemIds, setSolvedProblemIds] = useState<string[]>([]);
   const [sessionHistory, setSessionHistory] = useState<SessionRunRecord[]>([]);
-  const [runState, setRunState] = useState<RunState>(EMPTY_CLIENT_STATE);
+  const [runState, setRunState] = useState<RunState>(() =>
+    createEmptyClientState("cc-1")
+  );
   const [stateToken, setStateToken] = useState<string>("");
-  const [isBootstrapping, setIsBootstrapping] = useState<boolean>(true);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [mood, setMood] = useState<RotomMood>("idle");
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [fallbackNotice, setFallbackNotice] = useState<string | null>(null);
 
   const requestSeqRef = useRef(0);
-  const abortControllerRef = useRef<AbortController | null>(null);
   const onProblemReadyRef = useRef(options?.onProblemReady);
   onProblemReadyRef.current = options?.onProblemReady;
 
-  // Hydrate solved problems & recent runs from localStorage
+  // Hydrate solved problems & recent runs safely
   useEffect(() => {
     try {
       const savedSolved = window.localStorage.getItem(SOLVED_STORAGE_KEY);
@@ -87,7 +89,7 @@ export function useTutorSession(options?: {
         }
       }
     } catch {
-      // Ignore malformed localStorage entries
+      // Ignore blocked or malformed storage
     }
   }, []);
 
@@ -95,7 +97,7 @@ export function useTutorSession(options?: {
     try {
       window.localStorage.setItem(SOLVED_STORAGE_KEY, JSON.stringify(next));
     } catch {
-      // Ignore quota errors
+      // Ignore storage errors
     }
   }, []);
 
@@ -106,82 +108,69 @@ export function useTutorSession(options?: {
         JSON.stringify(next.slice(0, 30))
       );
     } catch {
-      // Ignore quota errors
+      // Ignore storage errors
     }
   }, []);
 
-  const initializeFreshRun = useCallback(async (problemId = "cc-1") => {
-    abortControllerRef.current?.abort();
-    const controller = new AbortController();
-    abortControllerRef.current = controller;
+  // Silently prime initial signed session token without disabling UI interactions
+  useEffect(() => {
+    let cancelled = false;
     const seq = ++requestSeqRef.current;
 
-    setIsBootstrapping(true);
-    setErrorBanner(null);
+    async function primeInitialSession() {
+      try {
+        const res = await fetch("/api/tutor?problemId=cc-1", { method: "GET" });
+        if (!res.ok || cancelled || seq !== requestSeqRef.current) return;
 
-    try {
-      const res = await fetch(
-        `/api/tutor?problemId=${encodeURIComponent(problemId)}`,
-        { method: "GET", signal: controller.signal }
-      );
-      if (!res.ok) throw new Error("Failed to initialize session.");
+        const data = (await res.json()) as {
+          state: RunState;
+          stateToken: string;
+          aiConfigured: boolean;
+        };
 
-      const data = (await res.json()) as {
-        state: RunState;
-        stateToken: string;
-        aiConfigured: boolean;
-      };
+        if (cancelled || seq !== requestSeqRef.current) return;
 
-      if (seq !== requestSeqRef.current) return;
-
-      const prob = getProblemById(data.state.problemId);
-      setActiveProblemId(data.state.problemId);
-      setRunState(data.state);
-      setStateToken(data.stateToken);
-      setMood("idle");
-      setFallbackNotice(
-        data.aiConfigured
-          ? null
-          : "Offline Concept-Card evaluator active (Gemini key not set on server)."
-      );
-      onProblemReadyRef.current?.(prob.id, prob.array.length);
-    } catch (err) {
-      if (err instanceof DOMException && err.name === "AbortError") return;
-      if (seq !== requestSeqRef.current) return;
-      setErrorBanner("Could not reach the tutor backend. Refresh to retry.");
-    } finally {
-      if (seq === requestSeqRef.current) {
-        setIsBootstrapping(false);
+        setActiveProblemId(data.state.problemId);
+        setRunState(data.state);
+        setStateToken(data.stateToken);
+        setFallbackNotice(
+          data.aiConfigured
+            ? null
+            : "Offline Concept-Card evaluator active (Gemini key not set on server)."
+        );
+      } catch {
+        // Non-blocking: first POST /api/tutor can initialize state if needed
       }
     }
-  }, []);
 
-  useEffect(() => {
-    void initializeFreshRun("cc-1");
+    void primeInitialSession();
     return () => {
-      abortControllerRef.current?.abort();
+      cancelled = true;
     };
-  }, [initializeFreshRun]);
+  }, []);
 
   const startNewRun = useCallback(
     async (targetProblemId?: string) => {
       const nextProbId = targetProblemId ?? activeProblemId;
-      abortControllerRef.current?.abort();
-      const controller = new AbortController();
-      abortControllerRef.current = controller;
+      const prob = getProblemById(nextProbId);
       const seq = ++requestSeqRef.current;
 
-      setIsLoading(true);
+      // Immediately switch UI state for snappy responsiveness
+      setActiveProblemId(prob.id);
+      setRunState(createEmptyClientState(prob.id));
+      setStateToken("");
+      setMood("idle");
       setErrorBanner(null);
+      onProblemReadyRef.current?.(prob.id, prob.array.length);
 
+      setIsLoading(true);
       try {
         const res = await fetch("/api/tutor", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          signal: controller.signal,
           body: JSON.stringify({
             action: "new_run",
-            problemId: nextProbId,
+            problemId: prob.id,
           }),
         });
         if (!res.ok) throw new Error("Failed to reset run.");
@@ -193,16 +182,12 @@ export function useTutorSession(options?: {
 
         if (seq !== requestSeqRef.current) return;
 
-        const prob = getProblemById(data.state.problemId);
         setActiveProblemId(data.state.problemId);
         setRunState(data.state);
         setStateToken(data.stateToken);
-        setMood("idle");
-        onProblemReadyRef.current?.(prob.id, prob.array.length);
-      } catch (err) {
-        if (err instanceof DOMException && err.name === "AbortError") return;
+      } catch {
         if (seq !== requestSeqRef.current) return;
-        setErrorBanner("Could not start a new run. Please try again.");
+        setErrorBanner("Could not reach the tutor server. You can still retry.");
       } finally {
         if (seq === requestSeqRef.current) {
           setIsLoading(false);
@@ -217,7 +202,7 @@ export function useTutorSession(options?: {
       outgoingMessage: string,
       explicitShowSolution = false
     ): Promise<TutorApiResponse | null> => {
-      if (isLoading || isBootstrapping || runState.isComplete) return null;
+      if (isLoading || runState.isComplete) return null;
 
       const seq = ++requestSeqRef.current;
       setIsLoading(true);
@@ -297,7 +282,6 @@ export function useTutorSession(options?: {
     },
     [
       activeProblemId,
-      isBootstrapping,
       isLoading,
       persistHistory,
       persistSolved,
@@ -311,7 +295,6 @@ export function useTutorSession(options?: {
     solvedProblemIds,
     sessionHistory,
     runState,
-    isBootstrapping,
     isLoading,
     mood,
     errorBanner,
