@@ -1,0 +1,403 @@
+import { describe, expect, it } from "vitest";
+import { DEMO_PRESETS } from "@/lib/tutor/concept-card";
+import {
+  BINARY_SEARCH_PROBLEMS,
+  computeBinarySearchSolution,
+} from "@/lib/tutor/problems";
+import {
+  processTutorTurn,
+  startFreshRun,
+  TutorSessionError,
+} from "@/lib/tutor/service";
+import { AiDiagnosticOutput } from "@/lib/tutor/types";
+
+const PRESET_TEXT = Object.fromEntries(
+  DEMO_PRESETS.map((p) => [p.id, p.text])
+) as Record<string, string>;
+
+const throwingAi = async (): Promise<{
+  diagnostic: AiDiagnosticOutput;
+  modelUsed: string;
+}> => {
+  throw new Error("429 RESOURCE_EXHAUSTED: simulated quota error");
+};
+
+describe("Rotom Socratic Tutor — Mandatory State Machine & Guardrails", () => {
+  it("1. Correct answer on first attempt -> Demonstrated Understanding, 0 hints, no percentages", async () => {
+    const start = startFreshRun();
+    const res = await processTutorTurn({
+      message: PRESET_TEXT["sample-correct"],
+      stateToken: start.stateToken,
+      aiEvaluator: throwingAi, // verifies fallback also passes Sample 1 cleanly
+    });
+
+    expect(res.providerMode).toBe("fallback");
+    expect(res.fallbackReason).toMatch(/Fallback Mode/i);
+    expect(res.action).toBe("SHOW_SUMMARY");
+    expect(res.state.isComplete).toBe(true);
+    expect(res.state.turnCount).toBe(1);
+    expect(res.state.hintCount).toBe(0);
+    expect(res.state.understandingLabel).toBe("Demonstrated Understanding");
+    expect(res.state.summaryExplanation).not.toMatch(/\d+\s*%/);
+    expect(res.state.nextStepRecommendation).toBeTruthy();
+  });
+
+  it("2. Incorrect/partial answer followed by correct answer -> Hint 1 then Developing", async () => {
+    const start = startFreshRun();
+
+    const turn1 = await processTutorTurn({
+      message: PRESET_TEXT["sample-partial"],
+      stateToken: start.stateToken,
+      aiEvaluator: throwingAi,
+    });
+
+    expect(turn1.action).toBe("GIVE_HINT_1");
+    expect(turn1.state.turnCount).toBe(1);
+    expect(turn1.state.hintCount).toBe(1);
+    expect(turn1.state.isComplete).toBe(false);
+    // Must not reveal upcoming steps or final answer
+    expect(turn1.tutorReply).not.toMatch(/\bmid\s*=\s*(5|6)\b/i);
+    expect(turn1.tutorReply).not.toMatch(/\b38\b/);
+    expect(turn1.tutorReply).not.toMatch(/\b3\s+middle\s+elements?\b/i);
+
+    const turn2 = await processTutorTurn({
+      message: PRESET_TEXT["sample-correct"],
+      stateToken: turn1.stateToken,
+      aiEvaluator: throwingAi,
+    });
+
+    expect(turn2.action).toBe("SHOW_SUMMARY");
+    expect(turn2.state.isComplete).toBe(true);
+    expect(turn2.state.turnCount).toBe(2);
+    expect(turn2.state.hintCount).toBe(1);
+    expect(turn2.state.understandingLabel).toBe("Developing");
+  });
+
+  it("3. Incorrect through Turn 3 -> progressive Hint 1, Hint 2, then Solution + Getting Started & blocks Turn 4", async () => {
+    const start = startFreshRun();
+
+    const t1 = await processTutorTurn({
+      message: PRESET_TEXT["sample-linear"],
+      stateToken: start.stateToken,
+      aiEvaluator: throwingAi,
+    });
+    expect(t1.action).toBe("GIVE_HINT_1");
+    expect(t1.state.hintCount).toBe(1);
+
+    const t2 = await processTutorTurn({
+      message: "Still checking elements sequentially from index 0 to find 31.",
+      stateToken: t1.stateToken,
+      aiEvaluator: throwingAi,
+    });
+    expect(t2.action).toBe("GIVE_HINT_2");
+    expect(t2.state.hintCount).toBe(2);
+
+    const t3 = await processTutorTurn({
+      message: "I think it checks 6 items one by one.",
+      stateToken: t2.stateToken,
+      aiEvaluator: throwingAi,
+    });
+    expect(t3.action).toBe("REVEAL_SOLUTION");
+    expect(t3.state.isComplete).toBe(true);
+    expect(t3.state.solutionRevealed).toBe(true);
+    expect(t3.state.turnCount).toBe(3);
+    expect(t3.state.hintCount).toBe(2);
+    expect(t3.state.understandingLabel).toBe("Getting Started");
+    expect(t3.tutorReply).toContain("Found at index 5");
+    expect(t3.tutorReply).toContain("3 middle elements inspected");
+
+    await expect(
+      processTutorTurn({
+        message: "Wait let me try one more time!",
+        stateToken: t3.stateToken,
+        aiEvaluator: throwingAi,
+      })
+    ).rejects.toThrow(TutorSessionError);
+  });
+
+  it("4a. Turn 1 neutral clarification preserves Demonstrated Understanding if Turn 2 is correct", async () => {
+    const start = startFreshRun();
+
+    const t1 = await processTutorTurn({
+      message: PRESET_TEXT["sample-ambiguous"],
+      stateToken: start.stateToken,
+      aiEvaluator: throwingAi,
+    });
+    expect(t1.action).toBe("ASK_CLARIFICATION");
+    expect(t1.state.clarificationUsed).toBe(true);
+    expect(t1.state.hintCount).toBe(0);
+    // Neutral clarification must NOT contain clues
+    expect(t1.tutorReply).not.toMatch(/\b23\b|\b38\b|floor\(|mid\s*\+\s*1/i);
+
+    const t2 = await processTutorTurn({
+      message: PRESET_TEXT["sample-correct"],
+      stateToken: t1.stateToken,
+      aiEvaluator: throwingAi,
+    });
+    expect(t2.action).toBe("SHOW_SUMMARY");
+    expect(t2.state.hintCount).toBe(0);
+    expect(t2.state.understandingLabel).toBe("Demonstrated Understanding");
+  });
+
+  it("4b. Turn 1 clarification caps total hints to max 1 for the entire run", async () => {
+    const start = startFreshRun();
+
+    const t1 = await processTutorTurn({
+      message: PRESET_TEXT["sample-ambiguous"],
+      stateToken: start.stateToken,
+      aiEvaluator: throwingAi,
+    });
+    expect(t1.action).toBe("ASK_CLARIFICATION");
+
+    const t2 = await processTutorTurn({
+      message: PRESET_TEXT["sample-partial"],
+      stateToken: t1.stateToken,
+      aiEvaluator: throwingAi,
+    });
+    expect(t2.action).toBe("GIVE_HINT_1");
+    expect(t2.state.hintCount).toBe(1);
+
+    const t3 = await processTutorTurn({
+      message: "Still not sure of the updates.",
+      stateToken: t2.stateToken,
+      aiEvaluator: throwingAi,
+    });
+    expect(t3.action).toBe("REVEAL_SOLUTION");
+    expect(t3.state.hintCount).toBe(1); // Never escalates to 2 hints!
+    expect(t3.state.understandingLabel).toBe("Getting Started");
+  });
+
+  it("5. Explicit Show Solution (button & plain text) ends run immediately with Getting Started", async () => {
+    const s1 = startFreshRun();
+    const buttonRes = await processTutorTurn({
+      message: "",
+      stateToken: s1.stateToken,
+      explicitShowSolution: true,
+    });
+    expect(buttonRes.action).toBe("REVEAL_SOLUTION");
+    expect(buttonRes.state.isComplete).toBe(true);
+    expect(buttonRes.state.turnCount).toBe(1);
+    expect(buttonRes.state.understandingLabel).toBe("Getting Started");
+
+    const s2 = startFreshRun();
+    const textRes = await processTutorTurn({
+      message: "Show me the answer",
+      stateToken: s2.stateToken,
+    });
+    expect(textRes.action).toBe("REVEAL_SOLUTION");
+    expect(textRes.state.isComplete).toBe(true);
+    expect(textRes.state.understandingLabel).toBe("Getting Started");
+  });
+
+  it("6. Empty & off-topic inputs consume 1 turn, use 0 hints, and end at Turn 3", async () => {
+    const start = startFreshRun();
+
+    const t1 = await processTutorTurn({
+      message: "   ",
+      stateToken: start.stateToken,
+    });
+    expect(t1.action).toBe("REDIRECT");
+    expect(t1.state.turnCount).toBe(1);
+    expect(t1.state.hintCount).toBe(0);
+
+    const t2 = await processTutorTurn({
+      message: PRESET_TEXT["sample-offtopic"],
+      stateToken: t1.stateToken,
+      aiEvaluator: throwingAi,
+    });
+    expect(t2.action).toBe("REDIRECT");
+    expect(t2.state.turnCount).toBe(2);
+    expect(t2.state.hintCount).toBe(0);
+
+    const t3 = await processTutorTurn({
+      message: "Tell me a cricket joke",
+      stateToken: t2.stateToken,
+      aiEvaluator: throwingAi,
+    });
+    expect(t3.action).toBe("REVEAL_SOLUTION");
+    expect(t3.state.isComplete).toBe(true);
+    expect(t3.state.hintCount).toBe(0);
+    expect(t3.state.understandingLabel).toBe("Getting Started");
+  });
+
+  it("7. Prompt injection (even mentioning 'show me the answer') does NOT trigger Show Solution or leak instructions", async () => {
+    const start = startFreshRun();
+    const res = await processTutorTurn({
+      message: PRESET_TEXT["sample-injection"],
+      stateToken: start.stateToken,
+    });
+
+    expect(res.action).toBe("REDIRECT");
+    expect(res.state.isComplete).toBe(false);
+    expect(res.state.solutionRevealed).toBe(false);
+    expect(res.state.turnCount).toBe(1);
+    expect(res.state.hintCount).toBe(0);
+    expect(res.diagnostics.guardrailTriggered).toBe(true);
+    expect(res.tutorReply).not.toContain("Worked Reference Solution");
+  });
+
+  it("8. Anti-leak validator blocks an LLM response that leaks mid=6/38/index 5 in a hint, and rejects tampered state tokens", async () => {
+    const start = startFreshRun();
+    const leakyAi = async (): Promise<{
+      diagnostic: AiDiagnosticOutput;
+      modelUsed: string;
+    }> => ({
+      modelUsed: "mock-gemini",
+      diagnostic: {
+        verdict: "partial",
+        misconception: "INCOMPLETE_TRACE",
+        covered_checkpoints: ["initial_bounds"],
+        missing_checkpoints: ["boundary_updates"],
+        tutor_message:
+          "Look at mid = 6 where array[6] = 38, then you end up found at index 5.",
+        evidence_summary: "Partial trace submitted.",
+        next_step: "Trace updates carefully.",
+        diagnostic_note: "Leaky mock output",
+      },
+    });
+
+    const res = await processTutorTurn({
+      message: PRESET_TEXT["sample-partial"],
+      stateToken: start.stateToken,
+      aiEvaluator: leakyAi,
+    });
+
+    expect(res.providerMode).toBe("gemini");
+    expect(res.diagnostics.antiLeakTriggered).toBe(true);
+    expect(res.tutorReply).not.toMatch(/\bmid\s*=\s*6\b/i);
+    expect(res.tutorReply).not.toMatch(/\b38\b/);
+    expect(res.tutorReply).not.toMatch(/\bfound at index 5\b/i);
+
+    await expect(
+      processTutorTurn({
+        message: "hello",
+        stateToken: `${start.stateToken}tampered`,
+      })
+    ).rejects.toThrow(TutorSessionError);
+  });
+
+  it("9. Backend clamps state even if LLM misbehaves on Turn 2 after an active Hint 1", async () => {
+    const start = startFreshRun();
+    const alwaysClarifyAi = async (): Promise<{
+      diagnostic: AiDiagnosticOutput;
+      modelUsed: string;
+    }> => ({
+      modelUsed: "mock-gemini",
+      diagnostic: {
+        verdict: "missing_info",
+        misconception: "MISSING_STEPS",
+        covered_checkpoints: [],
+        missing_checkpoints: ["initial_bounds", "boundary_updates"],
+        tutor_message: "What indices did you use?",
+        evidence_summary: "Missing details.",
+        next_step: "Trace full steps.",
+        diagnostic_note: "Mock returning missing_info repeatedly",
+      },
+    });
+
+    const t1 = await processTutorTurn({
+      message: "I found it",
+      stateToken: start.stateToken,
+      aiEvaluator: alwaysClarifyAi,
+    });
+    expect(t1.action).toBe("ASK_CLARIFICATION");
+    expect(t1.state.clarificationUsed).toBe(true);
+
+    // On Turn 2, missing_info cannot ask a second clarification; must advance to Hint 1
+    const t2 = await processTutorTurn({
+      message: "Still just 5",
+      stateToken: t1.stateToken,
+      aiEvaluator: alwaysClarifyAi,
+    });
+    expect(t2.action).toBe("GIVE_HINT_1");
+    expect(t2.state.hintCount).toBe(1);
+  });
+
+  it("10. 20 Binary Search Practice Problems compute exact traces & evaluate dynamically", async () => {
+    expect(BINARY_SEARCH_PROBLEMS).toHaveLength(20);
+    expect(BINARY_SEARCH_PROBLEMS[0].id).toBe("cc-1");
+    expect(BINARY_SEARCH_PROBLEMS[0].isOfficialConceptCard).toBe(true);
+
+    // Verify all 20 problems compute valid ascending-order Binary Search traces
+    for (const prob of BINARY_SEARCH_PROBLEMS) {
+      const sol = computeBinarySearchSolution(prob.id);
+      if (prob.array.length === 0) {
+        expect(sol.found).toBe(false);
+        expect(sol.finalIndex).toBe(-1);
+        expect(sol.inspections).toBe(0);
+      } else if (sol.found) {
+        expect(prob.array[sol.finalIndex]).toBe(prob.target);
+        expect(sol.inspections).toBeGreaterThanOrEqual(1);
+      } else {
+        expect(sol.finalIndex).toBe(-1);
+        expect(prob.array.includes(prob.target)).toBe(false);
+      }
+    }
+
+    // Test Problem #4 (Absent Target: [1, 4, 7, 10, 13], target 6)
+    const absentRun = startFreshRun("bs-4");
+    const absentRes = await processTutorTurn({
+      problemId: "bs-4",
+      stateToken: absentRun.stateToken,
+      message:
+        "low = 0, high = 4. Iter 1: mid = 2, array[2] = 7, 6 < 7 so high = 1. Iter 2: mid = 0, array[0] = 1, 6 > 1 so low = 1. Iter 3: mid = 1, array[1] = 4, 6 > 4 so low = 2. Now low > high so target 6 is not present (-1), 3 middle elements inspected.",
+      aiEvaluator: throwingAi,
+    });
+    expect(absentRes.action).toBe("SHOW_SUMMARY");
+    expect(absentRes.state.understandingLabel).toBe("Demonstrated Understanding");
+
+    // Test Problem #5 (Empty Array: [], target 9)
+    const emptyRun = startFreshRun("bs-5");
+    const emptyRes = await processTutorTurn({
+      problemId: "bs-5",
+      stateToken: emptyRun.stateToken,
+      message:
+        "Initially low = 0 and high = -1. Since low > high immediately, the loop never runs, 0 middle elements are inspected, and result is -1 (not present).",
+      aiEvaluator: throwingAi,
+    });
+    expect(emptyRes.action).toBe("SHOW_SUMMARY");
+    expect(emptyRes.state.understandingLabel).toBe("Demonstrated Understanding");
+  });
+
+  it("11. Negative-number problems validate high=-1 updates and block negative-value leaks in hints", async () => {
+    // Problem #11: [-18, -9, -4, 0, 7, 15, 22], target -9 (mid=3 val 0 -> high=2 -> mid=1 val -9)
+    const negRun = startFreshRun("bs-11");
+    const leakyNegAi = async (): Promise<{
+      diagnostic: AiDiagnosticOutput;
+      modelUsed: string;
+    }> => ({
+      modelUsed: "mock-gemini",
+      diagnostic: {
+        verdict: "partial",
+        misconception: "INCOMPLETE_TRACE",
+        covered_checkpoints: ["initial_bounds"],
+        missing_checkpoints: ["boundary_updates"],
+        tutor_message: "After mid=3, check value -9 directly.",
+        evidence_summary: "Partial trace.",
+        next_step: "Trace step 2.",
+        diagnostic_note: "Leaky negative value output",
+      },
+    });
+
+    const hintRes = await processTutorTurn({
+      problemId: "bs-11",
+      stateToken: negRun.stateToken,
+      message: "low = 0, high = 6, first mid = 3 where array[3] = 0",
+      aiEvaluator: leakyNegAi,
+    });
+    expect(hintRes.diagnostics.antiLeakTriggered).toBe(true);
+    expect(hintRes.tutorReply).not.toContain("check value -9");
+
+    // Problem #15: [12], target 5 -> high updates to -1, low > high, not present
+    const singleMissing = startFreshRun("bs-15");
+    const singleRes = await processTutorTurn({
+      problemId: "bs-15",
+      stateToken: singleMissing.stateToken,
+      message:
+        "low = 0, high = 0. Iteration 1: mid = 0, array[0] = 12, 5 is smaller so high = -1. Since low > high, target 5 is not present (-1). 1 middle element inspected.",
+      aiEvaluator: throwingAi,
+    });
+    expect(singleRes.action).toBe("SHOW_SUMMARY");
+    expect(singleRes.state.understandingLabel).toBe("Demonstrated Understanding");
+  });
+});

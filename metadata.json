@@ -1,0 +1,8 @@
+{
+  "name": "Rotom — Teach, Don't Tell",
+  "description": "Socratic AI learning companion grounded in the Binary Search Concept Card with guided trace input, interactive replay, editable Pomodoro focus tools, and server-enforced turn limits.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
