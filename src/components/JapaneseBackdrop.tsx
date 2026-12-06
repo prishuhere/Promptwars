@@ -24,6 +24,58 @@ interface PetalSeed {
   scale: number;
 }
 
+
+/** Mt. Fuji: concave lathe cone with a jagged snow cap. Unlit so fog gives atmospheric depth. */
+function buildFuji(): THREE.Group {
+  const g = new THREE.Group();
+  const prof = [[0, 7], [0.9, 5.7], [2.3, 3.7], [4.6, 1.8], [8.2, 0.2], [13, -0.6]].map(([r, y]) => new THREE.Vector2(r, y));
+  const mountain = new THREE.Mesh(new THREE.LatheGeometry(prof, 64), new THREE.MeshBasicMaterial({ color: 0x3a4a9c }));
+  const snowProf = [[0, 7.02], [0.92, 5.72], [1.5, 4.95], [1.22, 4.7], [1.95, 4.3], [1.7, 4.05], [2.45, 3.62]].map(([r, y]) => new THREE.Vector2(r, y));
+  const snow = new THREE.Mesh(new THREE.LatheGeometry(snowProf, 64), new THREE.MeshBasicMaterial({ color: 0xe6ecff, side: THREE.DoubleSide }));
+  snow.scale.setScalar(1.012);
+  g.add(mountain, snow);
+  return g;
+}
+
+/** Five-tier pagoda with flared roofs and a spire. */
+function buildPagoda(): THREE.Group {
+  const g = new THREE.Group();
+  const wall = new THREE.MeshStandardMaterial({ color: 0xb83a26, roughness: 0.55 });
+  const roof = new THREE.MeshStandardMaterial({ color: 0x2b2f4a, roughness: 0.6 });
+  let y = 0;
+  [2.4, 2.1, 1.8, 1.5, 1.2].forEach((w) => {
+    const body = new THREE.Mesh(new THREE.BoxGeometry(w * 0.62, 0.7, w * 0.62), wall);
+    body.position.y = y + 0.35;
+    const r = new THREE.Mesh(new THREE.ConeGeometry(w * 0.88, 0.5, 4), roof);
+    r.rotation.y = Math.PI / 4;
+    r.position.y = y + 0.95;
+    g.add(body, r);
+    y += 0.95;
+  });
+  const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.06, 1.6, 8), new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.8, roughness: 0.3 }));
+  spire.position.y = y + 0.75;
+  g.add(spire);
+  return g;
+}
+
+/** Stone garden lantern (tōrō) with a warm flickering flame chamber. */
+function buildStoneLantern(glow: THREE.MeshStandardMaterial): THREE.Group {
+  const g = new THREE.Group();
+  const stone = new THREE.MeshStandardMaterial({ color: 0x6b7280, roughness: 0.9 });
+  const add = (geo: THREE.BufferGeometry, mat: THREE.Material, y: number) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.y = y;
+    g.add(m);
+  };
+  add(new THREE.CylinderGeometry(0.34, 0.4, 0.16, 8), stone, 0.08);
+  add(new THREE.CylinderGeometry(0.1, 0.12, 0.9, 8), stone, 0.6);
+  add(new THREE.CylinderGeometry(0.34, 0.2, 0.14, 8), stone, 1.12);
+  add(new THREE.BoxGeometry(0.34, 0.34, 0.34), glow, 1.36);
+  add(new THREE.ConeGeometry(0.52, 0.34, 8), stone, 1.72);
+  add(new THREE.SphereGeometry(0.08, 10, 8), stone, 1.95);
+  return g;
+}
+
 /**
  * Builds a composite 7-part 3D vermilion Torii gate with stone base pedestals,
  * tapered lacquer columns, curved kasagi cap, nuki tie beam, and brass trim.
@@ -193,7 +245,7 @@ function buildEnsoSculpture(): THREE.Group {
  * Full-viewport 3D Three.js Tokyo-Night × Washi spatial backdrop:
  * - Sculpted 3D vermilion Torii gate
  * - Orbiting 3D Ensō halving sculpture
- * - Instanced 3D horizon monolith array + drifting 3D sakura petals
+ * - Rising sun, Mt. Fuji, five-tier pagoda, stone lanterns, and drifting 3D sakura petals
  * - Mouse parallax + scroll depth camera glide + dark/light theme sync
  */
 export function JapaneseBackdrop() {
@@ -261,41 +313,32 @@ export function JapaneseBackdrop() {
     enso.position.set(5.8, 2.0, -3.2);
     scene.add(enso);
 
-    // 3. Instanced 3D Sorted Horizon Monolith Pillars (representing Binary Search space)
-    const pillarCount = 26;
-    const pillarGeo = new THREE.BoxGeometry(0.42, 1, 0.42);
-    const pillarMat = new THREE.MeshStandardMaterial({
-      color: 0x3b82f6,
-      roughness: 0.42,
-      metalness: 0.48,
-      transparent: true,
-      opacity: initialDark ? 0.38 : 0.24,
-    });
-    const pillarInst = new THREE.InstancedMesh(pillarGeo, pillarMat, pillarCount);
-    pillarInst.frustumCulled = false;
+    // 3. Japanese horizon: rising sun, Mt. Fuji, pagoda and stone lanterns
+    const sun = new THREE.Mesh(new THREE.CircleGeometry(4.4, 64), new THREE.MeshBasicMaterial({ color: 0xff4d3a, fog: false }));
+    sun.position.set(3.5, 5.2, -40);
+    const sunHalo = new THREE.Mesh(
+      new THREE.CircleGeometry(8.5, 64),
+      new THREE.MeshBasicMaterial({ color: 0xff6b57, transparent: true, opacity: 0.16, fog: false, depthWrite: false })
+    );
+    sunHalo.position.set(3.5, 5.2, -40.1);
+    scene.add(sunHalo, sun);
 
-    for (let i = 0; i < pillarCount; i++) {
-      const t = i / (pillarCount - 1);
-      const x = (t - 0.5) * 24;
-      const z = -9.5 - Math.abs(t - 0.5) * 7;
-      const h = 0.7 + t * 2.8;
-      _dummy.position.set(x, -4.2 + h / 2, z);
-      _dummy.scale.set(1, h, 1);
-      _dummy.rotation.set(0, (i % 3) * 0.12, 0);
-      _dummy.updateMatrix();
-      pillarInst.setMatrixAt(i, _dummy.matrix);
+    const fuji = buildFuji();
+    fuji.position.set(3.5, -4.3, -32);
+    fuji.scale.setScalar(1.5);
+    scene.add(fuji);
 
-      // Highlight middle pillar in warm vermilion, others in serene indigo/cyan
-      if (i === Math.floor(pillarCount / 2)) {
-        _color.set(0xff6b57);
-      } else {
-        _color.setHSL(0.58 + t * 0.08, 0.65, initialDark ? 0.55 : 0.45);
-      }
-      pillarInst.setColorAt(i, _color);
+    const pagoda = buildPagoda();
+    pagoda.position.set(9.2, -4.2, -11);
+    pagoda.scale.setScalar(0.95);
+    scene.add(pagoda);
+
+    const lanternGlow = new THREE.MeshStandardMaterial({ color: 0xffd28a, emissive: 0xffa94d, emissiveIntensity: 1.2 });
+    for (const [lx, lz] of [[-3.1, -1.2], [3.4, -2.2]] as const) {
+      const lantern = buildStoneLantern(lanternGlow);
+      lantern.position.set(lx, -4.22, lz);
+      scene.add(lantern);
     }
-    pillarInst.instanceMatrix.needsUpdate = true;
-    if (pillarInst.instanceColor) pillarInst.instanceColor.needsUpdate = true;
-    scene.add(pillarInst);
 
     // 4. Subtle Architectural Horizon Grid Plane
     const grid = new THREE.GridHelper(
@@ -395,7 +438,6 @@ export function JapaneseBackdrop() {
       hemiLight.color.setHex(dark ? 0x8ab4ff : 0xffffff);
       hemiLight.groundColor.setHex(dark ? 0x1e1b4b : 0xd6c7b2);
       hemiLight.intensity = dark ? 0.85 : 1.15;
-      pillarMat.opacity = dark ? 0.38 : 0.22;
       for (const m of gridMats) {
         m.opacity = dark ? 0.26 : 0.28;
       }
@@ -456,6 +498,9 @@ export function JapaneseBackdrop() {
         core.rotation.y = elapsed * 0.8;
         core.rotation.x = elapsed * 0.5;
       }
+
+      lanternGlow.emissiveIntensity = 1.15 + Math.sin(elapsed * 5.3) * 0.22 + Math.sin(elapsed * 11) * 0.08;
+      sun.scale.setScalar(1 + Math.sin(elapsed * 0.6) * 0.015);
 
       // Subtle living breath on Torii
       torii.rotation.y = 0.34 + smoothMouseX * 0.06;

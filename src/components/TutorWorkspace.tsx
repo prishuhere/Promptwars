@@ -90,9 +90,6 @@ export function TutorWorkspace() {
       setHeroCollapsed(true);
     }
 
-    if (window.innerWidth >= 1024) {
-      setSidebarOpen(true);
-    }
   }, []);
 
   const toggleTheme = useCallback(() => {
@@ -145,11 +142,7 @@ export function TutorWorkspace() {
       setSidebarOpen(false);
       setPresetsOpen(false);
     },
-    onExitFocusMode: () => {
-      if (window.innerWidth >= 1024) {
-        setSidebarOpen(true);
-      }
-    },
+    onExitFocusMode: () => {},
   });
 
   const handleProblemReady = useCallback(
@@ -344,7 +337,7 @@ export function TutorWorkspace() {
         </header>
 
         {/* Main Workspace Column */}
-        <main className="mx-auto w-full max-w-4xl flex-1 px-4 sm:px-6 py-6 pb-20 space-y-5">
+        <main className="mx-auto w-full max-w-4xl flex-1 px-4 sm:px-8 py-10 pb-28 space-y-8">
           {/* Compact mobile turn counter */}
           <div className="flex md:hidden items-center justify-center gap-2 text-xs font-mono text-[var(--text-secondary)] tabular-nums">
             <span>Turn {tutor.runState.turnCount}/3</span>

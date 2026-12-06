@@ -19,159 +19,131 @@ export interface Rotom3DAvatarProps {
 }
 
 /**
- * Builds a composite 11-part sculpted 3D Rotom character using LatheGeometry,
- * beveled ExtrudeGeometry plasma lightning arms, translucent electric aura shell,
- * 3D expressive eyes, and dual orbiting holographic rings.
+ * Builds a composite sculpted 3D Rotom character using a glossy round orb body,
+ * beveled ExtrudeGeometry plasma lightning crown/arms/tail, translucent aura shell,
+ * expressive outlined eyes, smiling mouth, and dual orbiting holographic rings.
  */
 function buildRotomModel(auraHex: string, variant: "plasma" | "dex") {
   const root = new THREE.Group();
   const auraColor = new THREE.Color(auraHex);
+  const ink = new THREE.MeshStandardMaterial({ color: 0x1a0d09, roughness: 0.5 });
 
-  // 1. Primary sculpted plasma teardrop core (LatheGeometry)
-  const profile: THREE.Vector2[] = [
-    new THREE.Vector2(0.0, -0.78),
-    new THREE.Vector2(0.28, -0.7),
-    new THREE.Vector2(0.56, -0.45),
-    new THREE.Vector2(0.68, -0.08),
-    new THREE.Vector2(0.62, 0.34),
-    new THREE.Vector2(0.38, 0.68),
-    new THREE.Vector2(0.14, 0.96),
-    new THREE.Vector2(0.0, 1.32),
-  ];
-  const coreGeo = new THREE.LatheGeometry(profile, 28);
+  // 1. Glossy orange-red round body (the signature Rotom orb)
   const coreMat = new THREE.MeshPhysicalMaterial({
     color: variant === "dex" ? 0xea4824 : 0xf25c19,
-    roughness: 0.22,
-    metalness: 0.14,
-    clearcoat: 0.95,
-    clearcoatRoughness: 0.12,
+    roughness: 0.28,
+    metalness: 0.05,
+    clearcoat: 1,
+    clearcoatRoughness: 0.1,
   });
-  const coreMesh = new THREE.Mesh(coreGeo, coreMat);
-  root.add(coreMesh);
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.74, 40, 32), coreMat);
+  body.scale.set(1.08, 0.98, 0.98);
+  root.add(body);
 
-  // 2. Translucent glowing electric aura shell
-  const auraGeo = new THREE.LatheGeometry(
-    profile.map((p) => new THREE.Vector2(p.x * 1.19, p.y * 1.13)),
-    24
-  );
+  // 2. Translucent plasma aura shell
   const auraMat = new THREE.MeshStandardMaterial({
-    color: auraColor,
-    emissive: auraColor,
-    emissiveIntensity: 0.72,
-    roughness: 0.18,
-    metalness: 0.1,
-    transparent: true,
-    opacity: 0.36,
-    depthWrite: false,
-  });
-  const auraMesh = new THREE.Mesh(auraGeo, auraMat);
-  auraMesh.renderOrder = 2;
-  root.add(auraMesh);
-
-  // 3. Lower tail orb
-  const tailOrb = new THREE.Mesh(new THREE.SphereGeometry(0.22, 18, 18), coreMat);
-  tailOrb.position.set(0, -0.92, 0);
-  root.add(tailOrb);
-
-  // 4 & 5. Sculpted 3D lightning-bolt plasma arms (ExtrudeGeometry with bevels)
-  const boltShape = new THREE.Shape();
-  boltShape.moveTo(0, 0.08);
-  boltShape.lineTo(0.45, 0.24);
-  boltShape.lineTo(0.32, 0.04);
-  boltShape.lineTo(0.84, 0.12);
-  boltShape.lineTo(0.42, -0.22);
-  boltShape.lineTo(0.5, -0.05);
-  boltShape.lineTo(0, -0.14);
-  boltShape.closePath();
-
-  const boltGeo = new THREE.ExtrudeGeometry(boltShape, {
-    depth: 0.09,
-    bevelEnabled: true,
-    bevelThickness: 0.03,
-    bevelSize: 0.025,
-    bevelSegments: 2,
-  });
-  boltGeo.translate(0, 0, -0.045);
-
-  const boltMat = new THREE.MeshStandardMaterial({
-    color: 0xe8fcff,
-    emissive: auraColor,
-    emissiveIntensity: 0.85,
-    roughness: 0.15,
-    metalness: 0.35,
-  });
-
-  const rightArm = new THREE.Mesh(boltGeo, boltMat);
-  rightArm.position.set(0.56, -0.02, 0);
-  const leftArm = new THREE.Mesh(boltGeo, boltMat);
-  leftArm.scale.x = -1;
-  leftArm.position.set(-0.56, -0.02, 0);
-  root.add(rightArm, leftArm);
-
-  // 6-9. Expressive 3D Eyes + Pupils
-  const eyeWhiteMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    emissive: 0xffffff,
-    emissiveIntensity: 0.25,
-    roughness: 0.15,
-  });
-  const pupilMat = new THREE.MeshStandardMaterial({
-    color: 0x0ea5e9,
-    emissive: 0x38bdf8,
-    emissiveIntensity: 0.65,
-    roughness: 0.1,
-  });
-
-  const eyeGeo = new THREE.SphereGeometry(0.16, 16, 16);
-  const leftEye = new THREE.Mesh(eyeGeo, eyeWhiteMat);
-  leftEye.scale.set(0.82, 1.15, 0.45);
-  leftEye.position.set(-0.23, 0.08, 0.61);
-
-  const rightEye = new THREE.Mesh(eyeGeo, eyeWhiteMat);
-  rightEye.scale.set(0.82, 1.15, 0.45);
-  rightEye.position.set(0.23, 0.08, 0.61);
-
-  const pupilGeo = new THREE.SphereGeometry(0.075, 14, 14);
-  const leftPupil = new THREE.Mesh(pupilGeo, pupilMat);
-  leftPupil.position.set(-0.23, 0.08, 0.67);
-
-  const rightPupil = new THREE.Mesh(pupilGeo, pupilMat);
-  rightPupil.position.set(0.23, 0.08, 0.67);
-
-  root.add(leftEye, rightEye, leftPupil, rightPupil);
-
-  // 10 & 11. Dual Holographic Orbital Rings (gives Dex/Plasma high-craft depth)
-  const ringMat = new THREE.MeshStandardMaterial({
     color: auraColor,
     emissive: auraColor,
     emissiveIntensity: 0.7,
     roughness: 0.2,
-    metalness: 0.85,
+    transparent: true,
+    opacity: 0.26,
+    depthWrite: false,
   });
-  const orbitRing1 = new THREE.Mesh(
-    new THREE.TorusGeometry(1.12, 0.028, 12, 48),
-    ringMat
-  );
-  orbitRing1.rotation.set(1.12, 0.2, 0);
+  const aura = new THREE.Mesh(new THREE.SphereGeometry(0.74, 28, 24), auraMat);
+  aura.scale.set(1.3, 1.2, 1.2);
+  aura.renderOrder = 2;
+  root.add(aura);
 
-  const orbitRing2 = new THREE.Mesh(
-    new THREE.TorusGeometry(1.26, 0.02, 10, 48),
-    ringMat
+  // 3. Lightning-bolt crown, arms and tail (yellow plasma bolts)
+  const boltMat = new THREE.MeshStandardMaterial({
+    color: 0xfde047,
+    emissive: auraColor,
+    emissiveIntensity: 0.5,
+    roughness: 0.25,
+    metalness: 0.2,
+  });
+  const extrude = (pts: [number, number][], depth = 0.12) => {
+    const sh = new THREE.Shape();
+    pts.forEach(([x, y], i) => (i ? sh.lineTo(x, y) : sh.moveTo(x, y)));
+    sh.closePath();
+    const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.025, bevelSegments: 2 });
+    g.translate(0, 0, -depth / 2);
+    return g;
+  };
+  const armGeo = extrude([[0, 0.1], [0.5, 0.3], [0.36, 0.04], [0.92, 0.12], [0.44, -0.3], [0.52, -0.06], [0, -0.12]]);
+  const rightArm = new THREE.Mesh(armGeo, boltMat);
+  rightArm.position.set(0.7, -0.05, 0);
+  const leftArm = new THREE.Mesh(armGeo, boltMat);
+  leftArm.scale.x = -1;
+  leftArm.position.set(-0.7, -0.05, 0);
+  root.add(rightArm, leftArm);
+
+  const crown = new THREE.Mesh(
+    extrude([[-0.2, 0], [0.2, 0], [0.06, 0.3], [0.24, 0.3], [-0.04, 0.78], [-0.02, 0.42], [-0.22, 0.42]], 0.14),
+    boltMat
   );
+  crown.position.set(0, 0.62, 0);
+  root.add(crown);
+
+  const tail = new THREE.Mesh(
+    extrude([[-0.14, 0.1], [0.16, 0.1], [0.05, -0.14], [0.22, -0.14], [-0.12, -0.6], [-0.04, -0.22], [-0.22, -0.22]], 0.12),
+    boltMat
+  );
+  tail.position.set(0, -0.98, 0);
+  root.add(tail);
+
+  // 4. Big outlined eyes with black pupils and highlights
+  const white = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.2, roughness: 0.2 });
+  const eyeGeo = new THREE.SphereGeometry(0.17, 24, 20);
+  for (const sx of [-1, 1]) {
+    const outline = new THREE.Mesh(eyeGeo, ink);
+    outline.scale.set(0.98, 1.38, 0.5);
+    outline.position.set(sx * 0.27, 0.1, 0.63);
+    const eye = new THREE.Mesh(eyeGeo, white);
+    eye.scale.set(0.84, 1.22, 0.5);
+    eye.position.set(sx * 0.27, 0.1, 0.665);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.085, 16, 14), ink);
+    pupil.scale.set(0.9, 1.3, 0.5);
+    pupil.position.set(sx * 0.27, 0.08, 0.755);
+    const glint = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 10), white);
+    glint.position.set(sx * 0.27 - 0.025, 0.14, 0.8);
+    root.add(outline, eye, pupil, glint);
+  }
+
+  // 5. Open smiling mouth with tongue
+  const mouth = new THREE.Mesh(
+    new THREE.CircleGeometry(0.2, 28, Math.PI, Math.PI),
+    new THREE.MeshStandardMaterial({ color: 0x1a0d09, side: THREE.DoubleSide })
+  );
+  mouth.scale.set(1, 1.1, 1);
+  mouth.position.set(0, -0.2, 0.7);
+  root.add(mouth);
+  const tongue = new THREE.Mesh(
+    new THREE.SphereGeometry(0.075, 14, 12),
+    new THREE.MeshStandardMaterial({ color: 0xfb7185, roughness: 0.4 })
+  );
+  tongue.scale.set(1.3, 0.7, 0.4);
+  tongue.position.set(0, -0.34, 0.715);
+  root.add(tongue);
+
+  // 6. Soft orbit rings (kept subtle; animated by the render loop)
+  const ringMat = new THREE.MeshStandardMaterial({
+    color: auraColor,
+    emissive: auraColor,
+    emissiveIntensity: 0.6,
+    roughness: 0.25,
+    metalness: 0.7,
+    transparent: true,
+    opacity: 0.6,
+  });
+  const orbitRing1 = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.018, 10, 56), ringMat);
+  orbitRing1.rotation.set(1.12, 0.2, 0);
+  const orbitRing2 = new THREE.Mesh(new THREE.TorusGeometry(1.4, 0.014, 10, 56), ringMat);
   orbitRing2.rotation.set(0.95, -0.45, 0.4);
   root.add(orbitRing1, orbitRing2);
 
-  return {
-    root,
-    auraMat,
-    boltMat,
-    ringMat,
-    coreMat,
-    leftArm,
-    rightArm,
-    orbitRing1,
-    orbitRing2,
-  };
+  return { root, auraMat, boltMat, ringMat, coreMat, leftArm, rightArm, orbitRing1, orbitRing2 };
 }
 
 /**
